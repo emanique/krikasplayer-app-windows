@@ -22,7 +22,7 @@ use stremio_core::{
     },
     types::{
         addon::Descriptor,
-        api::{APIRequest, APIResult, SuccessResponse, fetch_api},
+        api::{APIRequest, APIResult, CollectionResponse, SuccessResponse, fetch_api},
     },
 };
 use url::Url;
@@ -421,11 +421,27 @@ pub fn setup(
                     }
                     return;
                 };
-                let request = APIRequest::AddonCollectionSet {
-                    auth_key,
-                    addons: profile.addons,
+                // Only the order changes: the list is the one of the account, because the one on
+                // this device can be old or leave out the add-ons of a central server.
+                let account = fetch_api::<DesktopEnv, _, _, CollectionResponse>(
+                    &APIRequest::AddonCollectionGet { auth_key: auth_key.clone(), update: true },
+                )
+                .await;
+                let saved = match account {
+                    Ok(APIResult::Ok(CollectionResponse { mut addons, .. })) => {
+                        addons.sort_by_key(|addon| {
+                            let url = addon.transport_url.as_str();
+                            order.iter().position(|ordered| ordered == url).unwrap_or(usize::MAX)
+                        });
+                        fetch_api::<DesktopEnv, _, _, SuccessResponse>(
+                            &APIRequest::AddonCollectionSet { auth_key, addons },
+                        )
+                        .await
+                    }
+                    Ok(APIResult::Err(error)) => Ok(APIResult::Err(error)),
+                    Err(error) => Err(error),
                 };
-                match fetch_api::<DesktopEnv, _, _, SuccessResponse>(&request).await {
+                match saved {
                     Ok(APIResult::Ok(_)) => {
                         runtime.dispatch(RuntimeAction {
                             field: None,

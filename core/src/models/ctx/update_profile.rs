@@ -273,7 +273,28 @@ pub fn update_profile<E: Env + 'static>(
                 transport_url: transport_url.to_owned(),
                 flags: Default::default(),
             };
-            Effects::msg(Msg::Internal(Internal::InstallAddon(addon))).unchanged()
+            profile.addons.push(addon);
+            let push_to_api_effects = match profile.auth_key() {
+                Some(auth_key) => {
+                    let server_addons = profile
+                        .addons
+                        .iter()
+                        .filter(|addon| {
+                            is_server_addon(addon) && !is_this_device(&addon.transport_url)
+                        })
+                        .cloned()
+                        .collect();
+                    Effects::one(push_server_addons_to_api::<E>(server_addons, auth_key))
+                        .unchanged()
+                }
+                _ => Effects::none().unchanged(),
+            };
+            Effects::msg(Msg::Event(Event::AddonInstalled {
+                transport_url: transport_url.to_owned(),
+                id: manifest.id.to_owned(),
+            }))
+            .join(push_to_api_effects)
+            .join(Effects::msg(Msg::Internal(Internal::ProfileChanged)))
         }
         Msg::Internal(Internal::InstallAddon(addon)) => {
             if profile.addons_locked {
@@ -538,6 +559,57 @@ fn push_addons_to_api<E: Env + 'static>(profile: &Profile, auth_key: &AuthKey) -
                 }),
             })
             .boxed_env(),
+    )
+    .into()
+}
+
+/// Puts the add-ons of the streaming server in the account. The list is read from the account
+/// first: the one on this device can be old, and saving it would remove add-ons.
+fn push_server_addons_to_api<E: Env + 'static>(
+    server_addons: Vec<Descriptor>,
+    auth_key: &AuthKey,
+) -> Effect {
+    let auth_key = auth_key.to_owned();
+    let transport_urls = server_addons
+        .iter()
+        .map(|addon| &addon.transport_url)
+        .cloned()
+        .collect::<Vec<_>>();
+    EffectFuture::Concurrent(
+        fetch_api::<E, _, _, CollectionResponse>(&APIRequest::AddonCollectionGet {
+            auth_key: auth_key.to_owned(),
+            update: true,
+        })
+        .map_err(CtxError::from)
+        .and_then(|result| match result {
+            APIResult::Ok(result) => future::ok(result),
+            APIResult::Err(error) => future::err(CtxError::from(error)),
+        })
+        .and_then(move |CollectionResponse { mut addons, .. }| {
+            addons.retain(|addon| {
+                !server_addons
+                    .iter()
+                    .any(|server_addon| server_addon.manifest.id == addon.manifest.id)
+            });
+            addons.extend(server_addons);
+            fetch_api::<E, _, _, SuccessResponse>(&APIRequest::AddonCollectionSet {
+                auth_key,
+                addons,
+            })
+            .map_err(CtxError::from)
+            .and_then(|result| match result {
+                APIResult::Ok(result) => future::ok(result),
+                APIResult::Err(error) => future::err(CtxError::from(error)),
+            })
+        })
+        .map(move |result| match result {
+            Ok(_) => Msg::Event(Event::AddonsPushedToAPI { transport_urls }),
+            Err(error) => Msg::Event(Event::Error {
+                error,
+                source: Box::new(Event::AddonsPushedToAPI { transport_urls }),
+            }),
+        })
+        .boxed_env(),
     )
     .into()
 }

@@ -215,3 +215,79 @@ fn server_addon_is_given_to_the_next_account() {
     });
     assert_eq!(has_server_addon(), 1, "given back when it is missing");
 }
+
+#[test]
+fn server_addon_is_saved_without_losing_the_addons_of_the_account() {
+    use crate::types::{
+        api::{APIResult, CollectionResponse, SuccessResponse},
+        profile::{Auth, AuthKey, User},
+        True,
+    };
+    use chrono::Utc;
+    use std::sync::{Arc, Mutex};
+
+    let _env_mutex = TestEnv::reset().expect("Should have exclusive lock to TestEnv");
+    let previous_server = Descriptor {
+        manifest: server_addon_manifest(),
+        ..addon_fixture("http://192.168.0.10:11470/myplaylist/manifest.json")
+    };
+    let account = Arc::new(Mutex::new(vec![
+        addon_fixture("https://on_this_device"),
+        previous_server,
+        addon_fixture("https://added_on_another_device"),
+    ]));
+    let saved = account.clone();
+    *FETCH_HANDLER.write().unwrap() = Box::new(move |request: Request| {
+        if request.url == "https://api.strem.io/api/addonCollectionGet" {
+            return future::ok(Box::new(APIResult::Ok(CollectionResponse {
+                addons: saved.lock().unwrap().to_owned(),
+                last_modified: Utc::now(),
+            })) as Box<dyn Any + Send>)
+            .boxed_env();
+        }
+        if request.url == "https://api.strem.io/api/addonCollectionSet" {
+            let body: serde_json::Value = serde_json::from_str(&request.body).unwrap();
+            *saved.lock().unwrap() = serde_json::from_value(body["addons"].to_owned()).unwrap();
+            return future::ok(Box::new(APIResult::Ok(SuccessResponse { success: True {} }))
+                as Box<dyn Any + Send>)
+            .boxed_env();
+        }
+        fetch_handler(request)
+    });
+    let mut profile = profile_with_server(vec![addon_fixture("https://on_this_device")]);
+    profile.auth = Some(Auth {
+        key: AuthKey("auth_key".to_owned()),
+        user: User::default(),
+    });
+    let (streaming_server, ..) = StreamingServer::new::<TestEnv>(&profile);
+    let (runtime, _rx) = Runtime::<TestEnv, _>::new(
+        TestModel {
+            ctx: Ctx {
+                profile,
+                ..Default::default()
+            },
+            streaming_server,
+        },
+        vec![],
+        1000,
+    );
+    TestEnv::run(|| {
+        runtime.dispatch(RuntimeAction {
+            field: None,
+            action: Action::StreamingServer(ActionStreamingServer::Reload),
+        })
+    });
+    assert_eq!(
+        account
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|addon| addon.transport_url.as_str())
+            .collect::<Vec<_>>(),
+        vec![
+            "https://on_this_device/",
+            "https://added_on_another_device/",
+            SERVER_ADDON_URL
+        ],
+    );
+}

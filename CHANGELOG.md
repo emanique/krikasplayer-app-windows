@@ -2,6 +2,11 @@
 
 This file records notable changes to Stremio Native relative to the initial source snapshot.
 
+## 1.1.1 - 2026-12-25
+
+- Add-ons are removed only on the add-ons page. The ones of the chosen server are added to the list of the account, instead of saving over it the list kept on this device; the same for a new order.
+- A sub-profile gets the add-ons of the main account and keeps its own. Before, its list was replaced.
+
 ## 1.1.0 - 2026-12-25
 
 First version published from this repository. It is based on Stremio Native 1.0.6 by perpetus.

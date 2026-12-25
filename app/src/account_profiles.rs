@@ -176,19 +176,9 @@ pub async fn list(current_key: &str) -> Result<AccountProfiles> {
             if ok { p.can_manage_addons = true; }
         }
     }
-    // Decision: all profiles share the master's add-ons. Copy the master's collection to each sub-profile.
-    if current_is_master {
-        if let Ok(collection) = call("addonCollectionGet", json!({ "type": "AddonCollectionGet", "authKey": current_key, "update": true })).await {
-            if let Some(addons) = collection.get("addons").cloned().filter(|a| a.as_array().is_some_and(|v| !v.is_empty())) {
-                for p in profiles.iter().filter(|p| !p.is_master) {
-                    if let Err(error) = call("premiumPrefs/setProfileAddons", json!({
-                        "type": "SetProfileAddons", "authKey": current_key, "profileId": p.id, "addons": addons,
-                    })).await {
-                        tracing::warn!(profile_id = %p.id, %error, "could not copy add-ons to profile");
-                    }
-                }
-            }
-        }
+    // The app may have started inside a sub-profile, without going through `authenticate`.
+    if !current_is_master && let Some(master_key) = stored_master_key().await {
+        give_master_addons(&master_key, current_key).await;
     }
     profiles.sort_by(|a, b| b.is_master.cmp(&a.is_master).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
     Ok(AccountProfiles { profiles, current_id, current_is_master })
@@ -223,8 +213,98 @@ pub async fn authenticate(master_key: &str, profile_id: &str, pin: &str) -> Resu
     let result = call("premiumPrefs/authenticateProfile", json!({
         "type": "AuthenticateProfile", "authKey": master_key, "profileId": profile_id, "pin": pin,
     })).await?;
-    result.get("authKey").and_then(Value::as_str).map(str::to_owned)
-        .ok_or_else(|| anyhow!("the API did not return a profile key"))
+    let key = result.get("authKey").and_then(Value::as_str).map(str::to_owned)
+        .ok_or_else(|| anyhow!("the API did not return a profile key"))?;
+    give_master_addons(master_key, &key).await;
+    Ok(key)
+}
+
+async fn addons(key: &str) -> Result<Vec<Value>> {
+    let collection = call("addonCollectionGet", json!({
+        "type": "AddonCollectionGet", "authKey": key, "update": true,
+    })).await?;
+    collection.get("addons").and_then(Value::as_array).cloned()
+        .ok_or_else(|| anyhow!("the API did not return the add-ons"))
+}
+
+/// Decision: a sub-profile has the add-ons of the master besides its own. Nothing is saved when
+/// one of the two lists cannot be read, and the list of the master is never changed.
+async fn give_master_addons(master_key: &str, profile_key: &str) {
+    if master_key == profile_key {
+        return;
+    }
+    let result = async {
+        let (master, own) = (addons(master_key).await?, addons(profile_key).await?);
+        let merged = merge_addons(&master, &own);
+        if merged != own {
+            call("addonCollectionSet", json!({
+                "type": "AddonCollectionSet", "authKey": profile_key, "addons": merged,
+            })).await?;
+        }
+        Ok::<_, anyhow::Error>(())
+    }.await;
+    if let Err(error) = result {
+        tracing::warn!(%error, "could not give the add-ons of the account to the profile");
+    }
+}
+
+/// The add-ons of the master followed by the ones that only the profile has. The add-ons that come
+/// from a central server stay the ones of the server the profile uses.
+fn merge_addons(master: &[Value], own: &[Value]) -> Vec<Value> {
+    let from_server = |addon: &Value| {
+        addon["transportUrl"].as_str().is_some_and(|url| {
+            ["/myplaylist/manifest.json", "/central-subtitles/manifest.json"].iter().any(|path| url.ends_with(path))
+        })
+    };
+    let same = |a: &Value, b: &Value| {
+        a["transportUrl"] == b["transportUrl"]
+            || (from_server(a) && from_server(b) && a["manifest"]["id"] == b["manifest"]["id"])
+    };
+    let mut merged: Vec<Value> = master
+        .iter()
+        .map(|addon| own.iter().find(|other| same(addon, other)).unwrap_or(addon).clone())
+        .collect();
+    for addon in own {
+        if !merged.iter().any(|other| same(addon, other)) {
+            merged.push(addon.clone());
+        }
+    }
+    merged
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn addon(id: &str, url: &str) -> Value {
+        json!({ "transportUrl": url, "manifest": { "id": id }, "flags": {} })
+    }
+
+    #[test]
+    fn a_profile_gets_the_addons_of_the_master_and_keeps_its_own() {
+        let (a, b, own) = (addon("a", "https://a/manifest.json"), addon("b", "https://b/manifest.json"), addon("c", "https://c/manifest.json"));
+        assert_eq!(merge_addons(&[a.clone(), b.clone()], &[own.clone(), a.clone()]), [a, b, own]);
+    }
+
+    #[test]
+    fn an_empty_or_short_list_of_the_master_takes_nothing_away() {
+        let own = [addon("a", "https://a/manifest.json"), addon("b", "https://b/manifest.json")];
+        assert_eq!(merge_addons(&[], &own), own);
+        assert_eq!(merge_addons(&own[..1], &own), own);
+    }
+
+    #[test]
+    fn the_same_addon_configured_twice_stays_twice() {
+        let master = [addon("a", "https://a/one/manifest.json"), addon("a", "https://a/two/manifest.json")];
+        assert_eq!(merge_addons(&master, &[]), master);
+    }
+
+    #[test]
+    fn the_addons_of_the_server_in_use_stay() {
+        let master = [addon("myplaylist", "https://one:12470/myplaylist/manifest.json")];
+        let own = [addon("myplaylist", "https://two:12470/myplaylist/manifest.json")];
+        assert_eq!(merge_addons(&master, &own), own);
+    }
 }
 
 /// Downloads an avatar image into the app cache and returns the file path.
