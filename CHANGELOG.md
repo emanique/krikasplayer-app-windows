@@ -2,6 +2,11 @@
 
 This file records notable changes to Stremio Native relative to the initial source snapshot.
 
+## 1.1.2 - 2026-12-25
+
+- Built-in server 1.0.3: opening some torrents from a magnet link no longer closes the app.
+- Continue Watching also opens a film started on another device, with the source that the central server has. It needs version 1.0.8 of the central server.
+
 ## 1.1.1 - 2026-12-25
 
 - Add-ons are removed only on the add-ons page. The ones of the chosen server are added to the list of the account, instead of saving over it the list kept on this device; the same for a new order.

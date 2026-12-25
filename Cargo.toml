@@ -45,7 +45,7 @@ zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
 slint = { version = "1.17.1", default-features = false }
 slint-build = "1.17.1"
 stremio-core = { path = "core", features = ["derive", "analytics", "env-future-send"] }
-stream-server = { git = "https://github.com/emanique/stremio-native-local-server.git", rev = "16c3e34fa45f9701a0b9b3b76bd76cface850afa", package = "server", default-features = false, features = ["libtorrent"] }
+stream-server = { git = "https://github.com/emanique/stremio-native-local-server.git", rev = "5cf286f8c235aed056f0d32ea5317f53242d755c", package = "server", default-features = false, features = ["libtorrent"] }
 sys-locale = "0.3.2"
 thiserror = "2.0.20"
 tokio = "1.53.1"

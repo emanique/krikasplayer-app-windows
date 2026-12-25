@@ -668,8 +668,8 @@ dependencies = [
 
 [[package]]
 name = "async-sevenz"
-version = "1.0.2"
-source = "git+https://github.com/emanique/stremio-native-local-server.git?rev=16c3e34fa45f9701a0b9b3b76bd76cface850afa#16c3e34fa45f9701a0b9b3b76bd76cface850afa"
+version = "1.0.3"
+source = "git+https://github.com/emanique/stremio-native-local-server.git?rev=5cf286f8c235aed056f0d32ea5317f53242d755c#5cf286f8c235aed056f0d32ea5317f53242d755c"
 dependencies = [
  "autocxx",
  "autocxx-build",
@@ -2966,8 +2966,8 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "enginefs"
-version = "1.0.2"
-source = "git+https://github.com/emanique/stremio-native-local-server.git?rev=16c3e34fa45f9701a0b9b3b76bd76cface850afa#16c3e34fa45f9701a0b9b3b76bd76cface850afa"
+version = "1.0.3"
+source = "git+https://github.com/emanique/stremio-native-local-server.git?rev=5cf286f8c235aed056f0d32ea5317f53242d755c#5cf286f8c235aed056f0d32ea5317f53242d755c"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5700,8 +5700,8 @@ dependencies = [
 
 [[package]]
 name = "libtorrent-sys"
-version = "1.0.2"
-source = "git+https://github.com/emanique/stremio-native-local-server.git?rev=16c3e34fa45f9701a0b9b3b76bd76cface850afa#16c3e34fa45f9701a0b9b3b76bd76cface850afa"
+version = "1.0.3"
+source = "git+https://github.com/emanique/stremio-native-local-server.git?rev=5cf286f8c235aed056f0d32ea5317f53242d755c#5cf286f8c235aed056f0d32ea5317f53242d755c"
 dependencies = [
  "cxx",
  "cxx-build",
@@ -9380,8 +9380,8 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "1.0.2"
-source = "git+https://github.com/emanique/stremio-native-local-server.git?rev=16c3e34fa45f9701a0b9b3b76bd76cface850afa#16c3e34fa45f9701a0b9b3b76bd76cface850afa"
+version = "1.0.3"
+source = "git+https://github.com/emanique/stremio-native-local-server.git?rev=5cf286f8c235aed056f0d32ea5317f53242d755c#5cf286f8c235aed056f0d32ea5317f53242d755c"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -9467,8 +9467,8 @@ dependencies = [
 
 [[package]]
 name = "settings-gui"
-version = "1.0.2"
-source = "git+https://github.com/emanique/stremio-native-local-server.git?rev=16c3e34fa45f9701a0b9b3b76bd76cface850afa#16c3e34fa45f9701a0b9b3b76bd76cface850afa"
+version = "1.0.3"
+source = "git+https://github.com/emanique/stremio-native-local-server.git?rev=5cf286f8c235aed056f0d32ea5317f53242d755c#5cf286f8c235aed056f0d32ea5317f53242d755c"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -10114,7 +10114,7 @@ dependencies = [
 
 [[package]]
 name = "stremio-native"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "anyhow",
  "arboard",

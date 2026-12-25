@@ -168,12 +168,21 @@ pub fn setup(
                 }
                 return;
             }
-            if let Some((media_type, video_id, _saved_stream)) = play_info {
-                load_meta_details_for_video(&runtime, id.clone(), Some(media_type), video_id);
-            }
-            if let Some(ui) = ui_weak.upgrade() {
+            let Some(ui) = ui_weak.upgrade() else { return };
+            let Some((media_type, video_id, _saved_stream)) = play_info else {
                 open_details_route(&ui, &runtime, &navigation, &id);
-            }
+                return;
+            };
+            let title = (media_type.clone(), id.clone(), video_id.clone().unwrap_or_else(|| id.clone()));
+            let otherwise = {
+                let runtime = runtime.clone();
+                let navigation = navigation.clone();
+                move |ui: &MainWindow| {
+                    load_meta_details_for_video(&runtime, id.clone(), Some(media_type), video_id);
+                    open_details_route(ui, &runtime, &navigation, &id);
+                }
+            };
+            crate::deep_link::open_started_elsewhere(&ui, &runtime, &navigation, title, otherwise);
         }
     });
 

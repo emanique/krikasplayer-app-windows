@@ -1,6 +1,6 @@
-//! Continue Watching opens the source that was used last, whatever server it was used with. After
-//! a change of server the film may be in the cache of the new one from another source: that one is
-//! opened then, instead of downloading the old source again.
+//! Continue Watching opens the source that the server in use has in its cache, and between equals
+//! the one opened last on that server by any device. A device remembers only its own last source:
+//! it is opened when the server has nothing of the title.
 
 use serde_json::Value;
 use std::time::Duration;
@@ -66,10 +66,27 @@ async fn get(client: &reqwest::Client, url: Url) -> Option<Value> {
     client.get(url).send().await.ok()?.error_for_status().ok()?.json().await.ok()
 }
 
-async fn search(server: &Url, item: &StreamsItem, remembered: &str) -> Option<Value> {
+/// Source in the answer of `/myplaylist/resume`, unless it is the one `remembered`.
+fn chosen(answer: &Value, remembered: &str) -> Option<Value> {
+    let hash = answer["source"]["infoHash"].as_str()?;
+    if hash.eq_ignore_ascii_case(remembered) {
+        return None;
+    }
+    Some(serde_json::json!({ "name": "MyPlaylist", "infoHash": hash, "fileIdx": answer["source"]["fileIdx"] }))
+}
+
+async fn search(server: &Url, media_type: &str, video_id: &str, remembered: &str) -> Option<Value> {
     let client = reqwest::Client::builder().timeout(TIMEOUT).build().ok()?;
-    let id = format!("{}.json", item.video_id);
-    let answer = get(&client, address(server, &["myplaylist", "stream", &item.r#type, &id])?).await?;
+    let id = format!("{video_id}.json");
+    let mut resume = address(server, &["myplaylist", "resume", media_type, &id])?;
+    if !remembered.is_empty() {
+        resume.query_pairs_mut().append_pair("remembered", remembered);
+    }
+    if let Some(answer) = get(&client, resume).await {
+        return chosen(&answer, remembered);
+    }
+    // Servers before /myplaylist/resume.
+    let answer = get(&client, address(server, &["myplaylist", "stream", media_type, &id])?).await?;
     let sources = answer["streams"].as_array().filter(|all| !all.is_empty())?;
     let list = get(&client, address(server, &["cache", "list"])?).await?;
     let mut found = Vec::with_capacity(sources.len());
@@ -91,7 +108,7 @@ pub async fn prefer_cached(server: Url, mut item: StreamsItem) -> StreamsItem {
         return item;
     };
     let remembered = hex::encode(info_hash);
-    let source = tokio::time::timeout(TIMEOUT, search(&server, &item, &remembered)).await.ok().flatten();
+    let source = tokio::time::timeout(TIMEOUT, search(&server, &item.r#type, &item.video_id, &remembered)).await.ok().flatten();
     let stream = source.and_then(|source| serde_json::from_value::<Stream>(source).ok());
     if let (Some(stream), Some(transport_url)) = (stream, address(&server, &["myplaylist", "manifest.json"])) {
         tracing::info!(remembered, "opening the source that is in the cache of the server");
@@ -99,6 +116,25 @@ pub async fn prefer_cached(server: Url, mut item: StreamsItem) -> StreamsItem {
         item.stream_transport_url = transport_url;
     }
     item
+}
+
+/// The source that `server` has of a title that this device has never opened.
+pub async fn started_elsewhere(server: Url, media_type: String, meta_id: String, video_id: String) -> Option<StreamsItem> {
+    if !meta_id.starts_with("tt") {
+        return None;
+    }
+    let source = tokio::time::timeout(TIMEOUT, search(&server, &media_type, &video_id, "")).await.ok().flatten()?;
+    serde_json::from_value(serde_json::json!({
+        "stream": source,
+        "type": media_type,
+        "metaId": meta_id,
+        "videoId": video_id,
+        "metaTransportUrl": "https://v3-cinemeta.strem.io/manifest.json",
+        "streamTransportUrl": address(&server, &["myplaylist", "manifest.json"])?,
+        "state": null,
+        "_mtime": "1970-01-01T00:00:00Z"
+    }))
+    .ok()
 }
 
 #[cfg(test)]
@@ -128,6 +164,15 @@ mod tests {
         assert_eq!(better(&[(source("bb"), Kept::Nothing)], "aa"), None);
         assert_eq!(better(&[(source("bb"), Kept::All), (source("aa"), Kept::All)], "aa"), None);
         assert_eq!(better(&[(source("bb"), Kept::Part), (source("aa"), Kept::Part)], "aa"), None);
+    }
+
+    #[test]
+    fn opens_what_the_server_says() {
+        let answer = json!({ "source": { "infoHash": "bb", "fileIdx": 2, "kept": "part" } });
+        assert_eq!(chosen(&answer, "aa").unwrap()["fileIdx"], 2);
+        assert_eq!(chosen(&answer, "").unwrap()["infoHash"], "bb");
+        assert_eq!(chosen(&answer, "BB"), None);
+        assert_eq!(chosen(&json!({ "source": null }), "aa"), None);
     }
 
     #[test]

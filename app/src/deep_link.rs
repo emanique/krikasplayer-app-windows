@@ -545,6 +545,45 @@ pub(crate) fn open_saved_stream(
     });
 }
 
+/// Open the source that the server in use has of a title started on another device, or do
+/// `otherwise`. Nothing happens when the person went somewhere else while the server was asked.
+pub(crate) fn open_started_elsewhere(
+    ui: &MainWindow,
+    runtime: &Arc<Runtime<DesktopEnv, AppModel>>,
+    navigation: &NavigationController,
+    (media_type, meta_id, video_id): (String, String, String),
+    otherwise: impl FnOnce(&MainWindow) + Send + 'static,
+) {
+    let server = runtime
+        .model()
+        .ok()
+        .map(|model| model.ctx.profile.settings.streaming_server_url.clone());
+    let Some(server) = server else {
+        otherwise(ui);
+        return;
+    };
+    let ui_weak = ui.as_weak();
+    let runtime = runtime.clone();
+    let navigation = navigation.clone();
+    let revision = navigation.snapshot().revision;
+    tokio::spawn(async move {
+        let item = crate::cached_source::started_elsewhere(server, media_type, meta_id, video_id).await;
+        let opened = slint::invoke_from_event_loop(move || {
+            if navigation.snapshot().revision != revision {
+                return;
+            }
+            let Some(ui) = ui_weak.upgrade() else { return };
+            match item {
+                Some(item) => open_stream_item(&ui, &runtime, &navigation, item),
+                None => otherwise(&ui),
+            }
+        });
+        if let Err(error) = opened {
+            tracing::warn!(%error, "source of the server arrived after the UI stopped");
+        }
+    });
+}
+
 /// This is the native equivalent of following `LibraryItemDeepLinks.player`
 /// in the web client, without encoding and reparsing a Stremio URL.
 #[cfg_attr(feature = "profiling", hotpath::measure)]
