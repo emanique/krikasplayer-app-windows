@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use url::Url;
 
 use crate::types::torrent::InfoHash;
 
@@ -71,7 +70,8 @@ pub struct Source {
     pub num_found: u64,
     pub num_found_uniq: u64,
     pub num_requests: u64,
-    pub url: Url,
+    /// Empty while no tracker has answered.
+    pub url: String,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize, Debug)]
@@ -99,4 +99,17 @@ pub struct Statistics {
     pub swarm_connections: u64,
     pub swarm_paused: bool,
     pub swarm_size: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Source;
+
+    #[test]
+    fn a_source_without_an_address_is_read() {
+        let source = serde_json::from_str::<Source>(
+            r#"{"lastStarted":"","numFound":0,"numFoundUniq":0,"numRequests":0,"url":""}"#,
+        );
+        assert_eq!(source.expect("should be read").url, "");
+    }
 }

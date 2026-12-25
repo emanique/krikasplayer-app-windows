@@ -2,6 +2,10 @@
 
 This file records notable changes to Stremio Native relative to the initial source snapshot.
 
+## 1.1.3 - 2026-12-25
+
+- The Statistics panel shows the info hash, and is no longer empty for a film that is already complete on the server.
+
 ## 1.1.2 - 2026-12-25
 
 - Built-in server 1.0.3: opening some torrents from a magnet link no longer closes the app.

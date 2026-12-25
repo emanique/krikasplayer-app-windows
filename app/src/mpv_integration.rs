@@ -1643,6 +1643,13 @@ impl NativePlaybackBridge {
         let route_revision = navigation.snapshot().revision;
         self.sync_statistics_poll(player);
         if let Some(ui_upgraded) = ui.upgrade() {
+            let info_hash = match player.selected.as_ref().map(|selected| &selected.stream.source) {
+                Some(StreamSource::Torrent { info_hash, .. }) => hex::encode(info_hash),
+                _ => String::new(),
+            };
+            if ui_upgraded.get_player_info_hash().as_str() != info_hash {
+                ui_upgraded.set_player_info_hash(info_hash.into());
+            }
             let model_guard = self.core.model().ok();
             let library = model_guard.as_ref().map(|m| &m.ctx.library);
             if let Some(formatted_title) = format_player_title(player, library)

@@ -718,6 +718,7 @@ export component MainWindow inherits Window {
     in-out property <string> player-upload-speed: "";
     in-out property <int> player-peer-count: 0;
     in-out property <float> player-stream-progress: 0.0;
+    in-out property <string> player-info-hash: "";
     in-out property <float> player-seek-step-seconds: 10.0;
     in-out property <float> player-short-seek-step-seconds: 3.0;
     in-out property <bool> player-show-skip-button: false;
@@ -2590,6 +2591,7 @@ export component MainWindow inherits Window {
             upload-speed: player-upload-speed;
             peer-count: player-peer-count;
             stream-progress: player-stream-progress;
+            info-hash: player-info-hash;
             seek-step-seconds: player-seek-step-seconds;
             show-skip-button: root.debug-preview-enabled && root.debug-preview-page == 8
                 ? root.debug-preview-state == "skip-intro"
