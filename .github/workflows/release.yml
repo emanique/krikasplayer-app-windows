@@ -1,0 +1,103 @@
+# Tag vX.Y.Z (the same as app/Cargo.toml): builds the Windows installer and publishes it.
+# Nothing is built on ordinary pushes, to spend as little GitHub time as possible. Run by hand:
+# builds it without publishing.
+name: Windows app
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_NET_RETRY: 10
+  CARGO_TERM_COLOR: never
+  # A short folder: some C sources go past the 260 characters of Windows paths under the default one.
+  CARGO_TARGET_DIR: C:\t
+  TRIPLET: x64-windows-v3-static-md-release
+
+jobs:
+  # The libmpv archive is deleted at its source after some months: a copy is kept in a release here.
+  mpv:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          get() { python3 -c "import json;print(json.load(open('mpv.lock.json'))['distribution']['$1'])"; }
+          tag="mpv-$(get release)"
+          if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          curl -fsSL --retry 5 -o "$(get asset)" "$(get url)"
+          echo "$(get sha256)  $(get asset)" | sha256sum --check --strict
+          gh release create "$tag" --prerelease --title "libmpv $(get release)" \
+            --notes "Copy of $(get url), used to build the app. Not the app itself." "$(get asset)"
+
+  windows:
+    needs: mpv
+    runs-on: windows-2022
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Version
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $env:GITHUB_REF_NAME -ne "v$version") { throw "tag $env:GITHUB_REF_NAME, app $version" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Tools
+        shell: pwsh
+        run: |
+          rustup toolchain install --profile minimal (Select-String -Path rust-toolchain.toml -Pattern 'channel = "(.+)"').Matches[0].Groups[1].Value
+          $llvm = 'C:\Program Files\LLVM\bin'
+          if (-not (Test-Path "$llvm\libclang.dll")) { choco install llvm --no-progress --yes }
+          "LIBCLANG_PATH=$llvm" >> $env:GITHUB_ENV
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress --yes }
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup not found' }
+          "ISCC_EXE=$iscc" >> $env:GITHUB_ENV
+      - name: libtorrent and OpenSSL
+        shell: pwsh
+        run: |
+          $commit = (Get-Content vcpkg.json | ConvertFrom-Json).'builtin-baseline'
+          git clone -q https://github.com/microsoft/vcpkg.git C:\v
+          git -C C:\v checkout -q $commit
+          C:\v\bootstrap-vcpkg.bat -disableMetrics
+          C:\v\vcpkg.exe install --triplet $env:TRIPLET --overlay-triplets triplets --overlay-ports vcpkg-overlays --x-install-root vcpkg_installed
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cargo build --locked --release --package stremio-native
+        env:
+          VCPKG_ROOT: C:\v
+          VCPKG_INSTALLED_DIR: ${{ github.workspace }}\vcpkg_installed
+          VCPKGRS_TRIPLET: x64-windows-v3-static-md-release
+      - name: Installer
+        shell: cmd
+        run: |
+          mklink /J target C:\t
+          set SKIP_BUILD=1
+          call setup\create_setup.cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            artifacts/StremioNativeSetup-v*-x64.exe
+            artifacts/stremio-native-v*-x86_64-pc-windows-msvc.zip
+          if-no-files-found: error
+          retention-days: 1
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="## $VERSION " 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > notes.md
+          (cd artifacts && sha256sum StremioNativeSetup-* stremio-native-* > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" --latest --title "Stremio Native $VERSION" --notes-file notes.md \
+            artifacts/StremioNativeSetup-* artifacts/stremio-native-* artifacts/SHA256SUMS.txt
