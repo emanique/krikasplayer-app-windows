@@ -1,0 +1,146 @@
+import { Theme } from "../theme.slint";
+import { MediaCardItem } from "media_card.slint";
+import { ButtonSurface } from "button.slint";
+
+// The same card as FeaturedHero.kt in the Android app and FeaturedHero.tsx in
+// the web player. The items carry the background artwork as their poster and
+// the year and rating as their description.
+export component FeaturedHero inherits Rectangle {
+    in property <[MediaCardItem]> items: [];
+    in property <length> unit: Theme.root-font-size;
+
+    callback item-selected(string, string, string);
+    callback poster-requested(string);
+
+    private property <int> selected: 0;
+    private property <int> index: root.items.length > 0 ? mod(root.selected, root.items.length) : 0;
+
+    background: Theme.overlay;
+    border-radius: 26px;
+    clip: true;
+
+    Timer {
+        interval: 5s;
+        running: root.items.length > 1 && !hover-area.has-hover;
+        triggered => { root.selected = mod(root.index + 1, root.items.length); }
+    }
+
+    hover-area := TouchArea {
+        for item[i] in root.items : slide := Rectangle {
+            function request-poster-if-needed() {
+                if (item.poster.width == 0 && item.poster-url != "") {
+                    root.poster-requested(item.poster-url);
+                }
+            }
+
+            x: (i - root.index) * root.width;
+            y: 0px;
+            width: root.width;
+            height: root.height;
+            visible: self.x > -root.width && self.x < root.width;
+
+            animate x { duration: 450ms; easing: ease; }
+
+            init => { self.request-poster-if-needed(); }
+
+            Image {
+                width: 100%;
+                height: 100%;
+                source: item.poster;
+                image-fit: ImageFit.cover;
+            }
+
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: @linear-gradient(90deg, #050515ee 0%, #05051588 52%, #05051522 100%);
+            }
+
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: @linear-gradient(180deg, Theme.background.with-alpha(0) 0%, Theme.background.with-alpha(0) 68%, Theme.background 100%);
+            }
+
+            ButtonSurface {
+                width: 100%;
+                height: 100%;
+                border-radius: root.border-radius;
+                accessible-name: item.title;
+                enabled: i == root.index;
+                opacity: 1;
+                clicked => { root.item-selected(item.id, item.media-type, item.video-id); }
+            }
+
+            VerticalLayout {
+                x: 2 * root.unit;
+                width: max(0px, parent.width - 4 * root.unit);
+                height: parent.height - 2 * root.unit;
+                alignment: end;
+                spacing: 0.875 * root.unit;
+
+                HorizontalLayout {
+                    alignment: start;
+
+                    Rectangle {
+                        background: #ffffff3d;
+                        border-radius: self.height / 2;
+
+                        HorizontalLayout {
+                            padding-left: root.unit;
+                            padding-right: root.unit;
+                            padding-top: 0.55 * root.unit;
+                            padding-bottom: 0.55 * root.unit;
+
+                            Text {
+                                text: "Featured now";
+                                color: white;
+                                font-size: 0.875 * root.unit;
+                                font-weight: 800;
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: item.title;
+                    color: white;
+                    font-size: 2.75 * root.unit;
+                    font-weight: 800;
+                    overflow: elide;
+                }
+
+                Text {
+                    text: item.description;
+                    color: #e7e1ff;
+                    font-size: 1.05 * root.unit;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+            }
+        }
+
+        if (root.items.length > 1) : HorizontalLayout {
+            x: (parent.width - self.preferred-width) / 2;
+            y: parent.height - self.height - 10px;
+            width: self.preferred-width;
+            height: 22px;
+
+            for item[i] in root.items : dot := TouchArea {
+                width: (i == root.index ? 12px : 6px) + 6px;
+                mouse-cursor: MouseCursor.pointer;
+                clicked => { root.selected = i; }
+
+                animate width { duration: 200ms; easing: ease; }
+
+                Rectangle {
+                    x: 3px;
+                    width: parent.width - 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: i == root.index ? #ffffff : #ffffff66;
+                }
+            }
+        }
+    }
+}

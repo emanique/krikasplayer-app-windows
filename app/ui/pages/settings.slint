@@ -1,0 +1,2693 @@
+import { ListView, ScrollView } from "std-widgets.slint";
+import { Theme, IconData } from "../theme.slint";
+import { IconAction, MenuButton, PillButton } from "../components/button.slint";
+import { SelectField } from "../components/select.slint";
+import { NativeTextField } from "../components/text_input.slint";
+import { ToggleSwitch } from "../components/toggle.slint";
+import { Slider } from "../components/slider.slint";
+import { NumberInput } from "../components/number_input.slint";
+import { ColorInput, ColorPicker } from "../components/color_input.slint";
+import { ModalDialog } from "../components/overlays.slint";
+import { ProfileItem } from "../components/profile_picker.slint";
+import { ProfileManager } from "../components/profile_manager.slint";
+import { IntegrationsManager } from "../components/integrations_manager.slint";
+import { OperationsManager } from "../components/operations_manager.slint";
+import { HotkeyEditor, HotkeyItem } from "../components/hotkey_editor.slint";
+
+export struct AccountProfileItem {
+    id: string,
+    name: string,
+    image: image,
+    has-image: bool,
+    is-master: bool,
+    current: bool,
+    has-pin: bool,
+    avatar: int,
+}
+
+export struct OmniphonyAudioSettings {
+    headphones: bool,
+    hrir-source: string,
+    sofa-path: string,
+    pinna-preset: string,
+    pinna-d-scale-pct: float,
+    pinna-depth-pct: float,
+    prtf-frequency-scale-pct: float,
+    prtf-depth-pct: float,
+    unit-scale-m: float,
+    head-radius-cm: float,
+    reflections-enabled: bool,
+    reflection-level: float,
+    room-width-m: float,
+    room-depth-m: float,
+    room-height-m: float,
+    reverb-enabled: bool,
+    reverb-level: float,
+    reverb-rt60-s: float,
+    reverb-predelay-ms: float,
+    air-absorption: bool,
+    tracking-address: string,
+    tracking-format: string,
+    tracking-smoothing: float,
+    tracking-invert: bool,
+    osc-rx-port: int,
+}
+
+export struct ServerDash {
+    kind: string,
+    url: string,
+    online: bool,
+    version: string,
+    uptime: string,
+    cache-text: string,
+    cache-sub: string,
+    cache-fraction: float,
+    pinned-fraction: float,
+    pinned-text: string,
+    net-text: string,
+    net-sub: string,
+    torrents-text: string,
+    torrents-sub: string,
+    transcode-text: string,
+    transcode-sub: string,
+    memory: string,
+    interfaces: string,
+    encoders: string,
+    profile: string,
+    myplaylist: string,
+    subtitles: string,
+    proxy: string,
+    status: string,
+}
+
+export struct ServerChart {
+    label: string,
+    value: string,
+    sub: string,
+    line: string,
+    area: string,
+    color: color,
+}
+
+export struct ServerFileRow {
+    kind: string,
+    name: string,
+    size: string,
+    key: string,
+    present: bool,
+    sub-label: string,
+    sub-action: string,
+}
+
+export struct ServerSettingRow {
+    key: string,
+    label: string,
+    description: string,
+    kind: string,
+    value: string,
+    on: bool,
+    options: [string],
+}
+
+export struct FoundServerRow {
+    name: string,
+    url: string,
+}
+
+export struct ServerTorrentRow {
+    title: string,
+    progress: float,
+    speed: string,
+    peers: string,
+    playing: bool,
+}
+
+export struct ServerCacheItem {
+    hash: string,
+    title: string,
+    detail: string,
+    size: string,
+    state: string,
+    progress: float,
+    complete: bool,
+    downloading: bool,
+    pinned: bool,
+    playing: bool,
+    sub-label: string,
+    sub-action: string,
+}
+
+component ScBar inherits Rectangle {
+    in property <float> fraction;
+    in property <float> second: 0;
+    in property <color> fill: Theme.secondary-accent;
+    height: 0.45 * Theme.root-font-size;
+    border-radius: self.height / 2;
+    background: Theme.overlay-hover;
+    clip: true;
+    Rectangle { x: 0; width: parent.width * clamp(root.fraction, 0, 1); height: parent.height; background: root.fill; }
+    Rectangle { x: 0; width: parent.width * clamp(root.second, 0, 1); height: parent.height; background: #e8c66a; }
+}
+
+component ScTile inherits Rectangle {
+    in property <length> unit: 16px;
+    in property <string> label;
+    in property <string> value;
+    in property <string> sub;
+    in property <float> fraction: -1;
+    background: Theme.overlay;
+    border-radius: 1.2 * root.unit;
+    height: 8.4 * root.unit;
+    VerticalLayout {
+        padding: 1.2 * root.unit;
+        spacing: 0.45 * root.unit;
+        Text { text: root.label; color: Theme.text-primary; opacity: 0.55; font-size: 0.8 * root.unit; font-weight: 600; }
+        Text { text: root.value; color: Theme.text-primary; font-size: 1.25 * root.unit; font-weight: 600; overflow: elide; }
+        Text { text: root.sub; color: Theme.text-primary; opacity: 0.55; font-size: 0.8 * root.unit; overflow: elide; }
+        if (root.fraction >= 0) : ScBar { fraction: root.fraction; }
+    }
+}
+
+component ScChart inherits Rectangle {
+    in property <length> unit: 16px;
+    in property <ServerChart> chart;
+    background: Theme.overlay;
+    border-radius: 1.2 * root.unit;
+    height: 10.4 * root.unit;
+    VerticalLayout {
+        padding: 1.1 * root.unit;
+        spacing: 0.35 * root.unit;
+        Text { text: root.chart.label; color: Theme.text-primary; opacity: 0.55; font-size: 0.8 * root.unit; font-weight: 600; }
+        Text { text: root.chart.value; color: root.chart.color; font-size: 1.2 * root.unit; font-weight: 600; overflow: elide; }
+        Text { text: root.chart.sub; color: Theme.text-primary; opacity: 0.55; font-size: 0.75 * root.unit; overflow: elide; }
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 3 * root.unit;
+            Rectangle { y: parent.height * 0.25; height: 1px; background: Theme.text-primary.with-alpha(0.08); }
+            Rectangle { y: parent.height * 0.5; height: 1px; background: Theme.text-primary.with-alpha(0.08); }
+            Rectangle { y: parent.height * 0.75; height: 1px; background: Theme.text-primary.with-alpha(0.08); }
+            if (root.chart.area != "") : Path {
+                width: 100%; height: 100%;
+                viewbox-width: 240; viewbox-height: 64;
+                commands: root.chart.area;
+                fill: root.chart.color.with-alpha(0.18);
+                stroke-width: 0px;
+            }
+            if (root.chart.line != "") : Path {
+                width: 100%; height: 100%;
+                viewbox-width: 240; viewbox-height: 64;
+                commands: root.chart.line;
+                stroke: root.chart.color;
+                stroke-width: 2px;
+            }
+        }
+    }
+}
+
+component ScChip inherits Rectangle {
+    in property <length> unit: 16px;
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked;
+    height: 2.4 * root.unit;
+    width: t.preferred-width + 2.4 * root.unit;
+    border-radius: self.height / 2;
+    background: root.selected ? Theme.secondary-accent : (ta.has-hover ? Theme.overlay-hover : Theme.overlay);
+    t := Text { text: root.label; color: Theme.text-primary; font-size: 0.85 * root.unit; font-weight: root.selected ? 700 : 500; vertical-alignment: center; horizontal-alignment: center; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component ScButton inherits Rectangle {
+    in property <length> unit: 16px;
+    in property <string> label;
+    in property <bool> danger: false;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: 6.2 * root.unit;
+    height: 2.4 * root.unit;
+    border-radius: self.height / 2;
+    border-width: 1px;
+    border-color: root.danger ? #e05555 : Theme.surface-light;
+    background: ta.has-hover && root.enabled ? (root.danger ? #e0555533 : Theme.overlay-hover) : transparent;
+    opacity: root.enabled ? 1 : 0.4;
+    Text { text: root.label; color: root.danger ? #ff8080 : Theme.text-primary; font-size: 0.85 * root.unit; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component SettingsSlider inherits Rectangle {
+    in property <length> unit: 16px;
+    in-out property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    in property <string> suffix: "";
+    callback committed(float);
+
+    width: 16 * root.unit;
+    height: 3.7 * root.unit;
+
+    VerticalLayout {
+        spacing: 0.25 * root.unit;
+        Text {
+            height: root.unit;
+            text: root.value + root.suffix;
+            color: Theme.text-secondary;
+            font-size: 0.82 * root.unit;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        Slider {
+            width: parent.width;
+            value <=> root.value;
+            minimum: root.minimum;
+            maximum: root.maximum;
+            step: root.step;
+            released(value) => { root.committed(value); }
+        }
+    }
+}
+
+
+component SettingsSection inherits VerticalLayout {
+    in property <length> unit: 16px;
+    in property <string> title;
+
+    width: 50 * root.unit;
+    padding-top: 3 * root.unit;
+    padding-bottom: 3 * root.unit;
+    spacing: 0px;
+    alignment: start;
+
+    Text {
+        height: 5.4 * root.unit;
+        text: root.title;
+        color: Theme.text-primary;
+        font-size: 1.8 * root.unit;
+        font-weight: 400;
+        vertical-alignment: top;
+    }
+
+    @children
+}
+
+component SettingsSubheader inherits Text {
+    in property <length> unit: 16px;
+    in property <string> title;
+    height: 3.2 * root.unit;
+    text: root.title;
+    color: Theme.text-primary;
+    opacity: 0.55;
+    font-size: 0.85 * root.unit;
+    font-weight: 600;
+    vertical-alignment: bottom;
+}
+
+component ProfileAvatar inherits Rectangle {
+    in property <length> unit: 16px;
+    in property <image> source;
+    in property <bool> has-image: false;
+    in property <string> name;
+    in property <bool> ring: false;
+    border-radius: self.width / 2;
+    background: Theme.overlay;
+    border-width: root.ring ? 2px : 0px;
+    border-color: #e8c66a;
+    clip: true;
+    if (root.has-image) : Image { width: parent.width; height: parent.height; source: root.source; image-fit: cover; }
+    if (!root.has-image) : Text {
+        text: root.name == "" ? "?" : root.name;
+        color: Theme.text-primary; font-size: parent.height * 0.4; font-weight: 700;
+        horizontal-alignment: center; vertical-alignment: center;
+        width: parent.width; height: parent.height; overflow: clip;
+    }
+}
+
+component SettingsLink inherits Rectangle {
+    in property <length> unit: 16px;
+    in property <string> label;
+    callback clicked;
+
+    height: 3.5 * root.unit;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: root.unit;
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: Theme.text-primary;
+            opacity: touch.has-hover ? 1.0 : 0.9;
+            font-size: root.unit;
+            vertical-alignment: center;
+        }
+        Image {
+            width: 1.1 * root.unit;
+            height: 1.1 * root.unit;
+            y: (parent.height - self.height) / 2;
+            source: @image-url("../assets/images/icons/open-in-browser.svg");
+            colorize: Theme.text-primary;
+            opacity: 0.6;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component SettingsValue inherits Rectangle {
+    in property <length> unit: 16px;
+    in property <string> label;
+    in property <string> value;
+    height: 3.5 * root.unit;
+    HorizontalLayout {
+        Text { horizontal-stretch: 1; text: root.label; color: Theme.text-primary; font-size: root.unit; vertical-alignment: center; }
+        Text { text: root.value; color: Theme.text-primary; opacity: 0.55; font-size: root.unit; vertical-alignment: center; }
+    }
+}
+
+component SettingsCard inherits Rectangle {
+    in property <length> unit: 16px;
+    background: Theme.overlay;
+    border-radius: 1.2 * root.unit;
+    VerticalLayout {
+        padding-left: 1.4 * root.unit;
+        padding-right: 1.4 * root.unit;
+        padding-top: 0.4 * root.unit;
+        padding-bottom: 0.4 * root.unit;
+        @children
+    }
+}
+
+export component SettingsOption inherits Rectangle {
+    in property <length> unit: 16px;
+    in property <string> label;
+    in property <string> description: "";
+
+    height: root.description == "" ? 5 * root.unit : 6 * root.unit;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 2 * root.unit;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 0.35 * root.unit;
+            Text {
+                text: root.label;
+                color: Theme.text-primary;
+                font-size: root.unit;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+            if (root.description != "") : Text {
+                text: root.description;
+                color: Theme.text-primary;
+                opacity: 0.45;
+                font-size: 0.85 * root.unit;
+                wrap: word-wrap;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            width: 16 * root.unit;
+            alignment: center;
+            HorizontalLayout {
+                alignment: end;
+                @children
+            }
+        }
+    }
+
+}
+
+export component SettingsPage inherits Rectangle {
+    width: 1280px;
+    height: 720px;
+    in-out property <string> torrent-cache-size: "2.0 GB";
+    in property <string> server-url: "";
+    in-out property <string> interface-language: "English";
+    in property <[string]> interface-language-options: [];
+    in-out property <bool> interface-language-open: false;
+    in-out property <string> subtitles-language: "English";
+    in property <[string]> subtitles-language-options: [];
+    in-out property <bool> subtitles-language-open: false;
+    in-out property <string> torrent-profile: "Default";
+    in-out property <string> transcoding-mode: "Local (this device)";
+    private property <bool> transcoding-mode-open: false;
+    callback change-transcoding-mode(string);
+    in-out property <bool> hardware-acceleration: true;
+    in-out property <bool> thumbnail-previews: true;
+    in property <string> thumbnail-preview-status: "Starting thumbnail decoder…";
+    in-out property <bool> binge-watching: true;
+    in-out property <bool> discord-rpc-enabled: false;
+    in-out property <string> tidb-api-key: "";
+    in-out property <bool> tidb-show-intro: true;
+    in-out property <bool> tidb-show-recap: true;
+    in-out property <bool> tidb-show-credits: true;
+    in-out property <bool> tidb-show-preview: true;
+    in-out property <bool> hide-spoilers: false;
+    in-out property <bool> gamepad-support: false;
+    in-out property <bool> play-in-background: true;
+    in-out property <bool> subtitles-auto-select: true;
+    in-out property <string> subtitles-font: "Roboto";
+    in-out property <string> subtitles-size: "100";
+    in-out property <bool> subtitles-bold: false;
+    in-out property <string> subtitles-offset: "5";
+    in-out property <string> seek-duration: "10";
+    in-out property <bool> pause-on-minimize: false;
+    in-out property <bool> quit-on-close: true;
+    in property <bool> export-loading: false;
+    in property <int> export-state: 0;
+    in property <string> export-detail: "";
+    in property <string> application-version: "";
+    in property <string> build-version: "";
+    in property <string> server-version: "";
+    in property <string> shell-version: "";
+    in property <int> update-state: 0;
+    in property <string> update-version: "";
+    in property <int> update-action-kind: 0;
+    in property <bool> update-action-enabled: true;
+    in-out property <bool> streaming-seeding: false;
+    in-out property <bool> streaming-dht: true;
+    in-out property <bool> streaming-pex: true;
+    in-out property <bool> streaming-lsd: true;
+    in-out property <string> streaming-remote-url: "";
+    in-out property <string> streaming-logs-text: @tr("No logs loaded. Click Refresh.");
+    in property <IconData> refresh-icon;
+    in property <IconData> folder-icon;
+    in-out property <bool> esc-exit-fullscreen: true;
+    in property <string> user-email: "";
+    in property <string> user-id: "";
+    in property <image> user-avatar;
+    in property <image> anonymous-avatar;
+    in property <image> default-avatar;
+    in property <bool> has-avatar: false;
+    in property <bool> authenticated: false;
+    in property <bool> trakt-authenticated: false;
+    in-out property <color> subtitles-text-color: #ffffffff;
+    in-out property <color> subtitles-background-color: #00000000;
+    in-out property <color> subtitles-outline-color: #000000ff;
+    in-out property <bool> ass-subtitles-styling: false;
+    in-out property <string> audio-language: "English";
+    in-out property <string> spatial-audio-mode: "Disabled";
+    in property <string> spatial-audio-status: "Spatial audio disabled";
+    in property <bool> omniphony-audio-available: false;
+    in property <OmniphonyAudioSettings> omniphony-audio;
+    in-out property <string> seek-short-duration: "3";
+    in-out property <string> next-video-popup-duration: "35";
+    in-out property <string> external-player: "Built-in player";
+    in property <[string]> streaming-server-urls: [];
+    in property <[FoundServerRow]> found-servers: [];
+    in property <bool> server-searching: false;
+    in property <string> server-search-status: "";
+    in-out property <string> new-streaming-server-url: "";
+    in-out property <string> streaming-https-endpoint: "Disabled";
+    in-out property <string> streaming-transcode-profile: "Disabled";
+    private property <bool> color-dialog-open: false;
+    private property <int> color-dialog-kind: 0;
+    private property <color> color-dialog-value: Theme.primary-accent;
+    private property <bool> subtitles-font-open: false;
+    private property <bool> subtitles-size-open: false;
+    private property <bool> subtitles-offset-open: false;
+    private property <bool> audio-language-open: false;
+    private property <bool> spatial-audio-mode-open: false;
+    private property <bool> omniphony-output-mode-open: false;
+    private property <bool> omniphony-hrir-source-open: false;
+    private property <bool> omniphony-pinna-preset-open: false;
+    private property <bool> omniphony-tracking-format-open: false;
+    private property <bool> seek-duration-open: false;
+    private property <bool> seek-short-duration-open: false;
+    private property <bool> next-video-popup-duration-open: false;
+    private property <bool> external-player-open: false;
+    private property <bool> torrent-cache-size-open: false;
+    private property <bool> torrent-profile-open: false;
+
+    // Server Config (Dashboard and Cache Config of the selected server)
+    in property <ServerDash> sc-dash;
+    in property <[ServerTorrentRow]> sc-torrents: [];
+    in property <[ServerCacheItem]> sc-items: [];
+    in property <[ServerChart]> sc-charts: [];
+    in property <[ServerFileRow]> sc-files: [];
+    in property <string> sc-open-hash: "";
+    in property <string> sc-busy: "";
+    in property <string> sc-upload-film: "";
+    in property <string> sc-upload-subs: "";
+    private property <string> sc-sub-confirm-hash: "";
+    private property <string> sc-sub-confirm-key: "";
+    private property <string> sc-sub-confirm-name: "";
+    in-out property <int> sc-filter: 0;
+    callback sc-action(string, string);
+    in property <[ServerSettingRow]> sc-settings: [];
+    callback sc-setting-save(string, string);
+    private property <string> sc-open-key: "";
+    private property <string> sc-confirm-hash: "";
+    private property <string> sc-confirm-title: "";
+    private property <bool> sc-cache-size-open: false;
+    callback open-external-url(string);
+    callback open-theme-studio;
+    in-out property <string> interface-theme: "Blueberry";
+    in property <[string]> interface-theme-options: [];
+    private property <bool> interface-theme-open: false;
+    callback change-interface-theme(string);
+    callback apply-cache-settings(float);
+    callback change-interface-language(string);
+    callback change-subtitles-language(string);
+    callback change-torrent-profile(string);
+    callback change-hardware-acceleration(bool);
+    callback change-thumbnail-previews(bool);
+    callback clear-search-history;
+    callback shutdown-server;
+    callback change-seeding-enabled(bool);
+    callback change-dht-enabled(bool);
+    callback change-pex-enabled(bool);
+    callback change-lsd-enabled(bool);
+    callback refresh-logs;
+    callback open-logs-folder;
+    callback export-data;
+    callback update-action;
+    callback change-binge-watching(bool);
+    callback change-discord-rpc-enabled(bool);
+    callback change-tidb-api-key(string);
+    callback change-tidb-show-intro(bool);
+    callback change-tidb-show-recap(bool);
+    callback change-tidb-show-credits(bool);
+    callback change-tidb-show-preview(bool);
+    callback change-hide-spoilers(bool);
+    callback change-gamepad-support(bool);
+    callback change-play-in-background(bool);
+    callback change-subtitles-auto-select(bool);
+    callback change-subtitles-font(string);
+    callback change-subtitles-size(string);
+    callback change-subtitles-bold(bool);
+    callback change-subtitles-offset(string);
+    callback change-seek-duration(string);
+    callback change-pause-on-minimize(bool);
+    callback change-quit-on-close(bool);
+    callback logout;
+    callback toggle-trakt;
+    callback change-subtitles-text-color(color);
+    callback change-subtitles-background-color(color);
+    callback change-subtitles-outline-color(color);
+    callback change-ass-subtitles-styling(bool);
+    callback change-audio-language(string);
+    callback change-spatial-audio-mode(string);
+    callback change-omniphony-string(string, string);
+    callback change-omniphony-number(string, float);
+    callback change-omniphony-bool(string, bool);
+    callback recenter-omniphony-head();
+    callback change-seek-short-duration(string);
+    callback change-next-video-popup-duration(string);
+    callback change-external-player(string);
+    callback add-streaming-server-url(string);
+    callback delete-streaming-server-url(string);
+    callback select-streaming-server-url(string);
+    callback search-streaming-servers();
+    in-out property <bool> streaming-server-open: false;
+    callback copy-remote-url(string);
+    callback change-streaming-https-endpoint(string);
+    callback change-streaming-transcode-profile(string);
+
+    // Profiles
+    in-out property <[ProfileItem]> local-profiles: [];
+    in-out property <string> active-profile-id: "";
+    in-out property <string> profile-error-message: "";
+    in-out property <string> profile-owner-pin: "";
+
+    // Integrations
+    in-out property <[string]> configured-integrations: [];
+    in-out property <string> integrations-status: "";
+
+    // Operations & Customization
+    in-out property <string> operations-status: "";
+    in-out property <bool> operations-restore-ready: false;
+    in-out property <string> operations-backup-path: "";
+    in-out property <string> operations-restore-path: "";
+    in-out property <string> operations-passphrase: "";
+    in-out property <bool> operations-include-secrets: false;
+    in-out property <string> operations-diagnostic-path: "";
+    in-out property <string> operations-speed-endpoint: "https://speed.cloudflare.com/__down?bytes=10000000";
+    in-out property <string> operations-region: "US";
+    in-out property <string> operations-bandwidth-mbps: "0";
+    in-out property <string> operations-layout-preset: "Side Rail";
+    in-out property <string> operations-theme-path: "";
+    in-out property <string> operations-player-layout-path: "";
+
+    // Hotkeys
+    in-out property <[HotkeyItem]> hotkey-items: [];
+    in-out property <string> hotkey-conflict: "";
+
+    // Stremio account profiles (Manage profiles)
+    in property <[AccountProfileItem]> account-profiles: [];
+    in property <[image]> account-avatar-images: [];
+    in property <string> account-profiles-status: "";
+    in property <bool> account-can-manage: false;
+    in-out property <string> account-selected-id: "";
+    in-out property <string> account-form-name: "";
+    in-out property <int> account-form-avatar: -1;
+    in-out property <string> account-form-pin: "";
+    in-out property <bool> account-avatars-expanded: false;
+    callback account-profiles-refresh();
+    callback account-profile-save(string, string, int, string);
+    callback account-profile-delete(string);
+    callback account-profile-switch(string, string);
+
+    // New Callbacks
+    callback profile-picker-selected(string, string);
+    callback profile-manager-create(string, string, string, string);
+    callback profile-manager-delete(string, string);
+    callback integration-configure(string, string, string, string);
+    callback integration-disconnect(string);
+    callback operations-create-backup(string, bool, string);
+    callback operations-preview-restore(string, string);
+    callback operations-apply-restore(string, string);
+    callback operations-create-diagnostics(string);
+    callback operations-run-speed-test(string);
+    callback operations-save-network(string, string);
+    callback operations-apply-layout(string);
+    callback operations-import-theme(string);
+    callback operations-export-theme(string);
+    callback operations-import-player-layout(string);
+    callback operations-export-player-layout(string);
+    callback operations-reset-customization();
+    callback hotkey-rebind(string, string);
+    callback hotkey-reset();
+
+    in property <length> unit: Theme.root-font-size;
+    in-out property <int> active-category: 0;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 0px;
+
+        menu-scroll := ScrollView {
+            width: 20 * root.unit;
+          VerticalLayout {
+            padding-top: 2 * root.unit;
+            padding-bottom: 3 * root.unit;
+            padding-left: 1.5 * root.unit;
+            padding-right: 1.5 * root.unit;
+            spacing: 0.5 * root.unit;
+
+            Text { height: 2.2 * root.unit; text: @tr("SETTINGS_GROUP_PREFERENCES" => "Preferences"); color: Theme.text-primary; opacity: 0.45; font-size: 0.8 * root.unit; vertical-alignment: bottom; }
+            MenuButton { unit: root.unit; label: @tr("INTERFACE" => "Interface"); show-icon: true; icon-source: @image-url("../assets/images/icons/grid.svg"); selected: root.active-category == 0; clicked => { scroll.viewport-y = 0px; root.active-category = 0; } }
+            MenuButton { unit: root.unit; label: @tr("SETTINGS_NAV_PLAYER" => "Player"); show-icon: true; icon-source: @image-url("../assets/images/icons/movies-outline.svg"); selected: root.active-category == 1; clicked => { scroll.viewport-y = 0px; root.active-category = 1; } }
+            MenuButton { unit: root.unit; label: @tr("SETTINGS_NAV_INTEGRATIONS" => "Integrations"); show-icon: true; icon-source: @image-url("../assets/images/icons/link.svg"); selected: root.active-category == 2; clicked => { scroll.viewport-y = 0px; root.active-category = 2; } }
+            Text { height: 2.2 * root.unit; text: @tr("SETTINGS_GROUP_THIS_DEVICE" => "This device"); color: Theme.text-primary; opacity: 0.45; font-size: 0.8 * root.unit; vertical-alignment: bottom; }
+            MenuButton { unit: root.unit; label: @tr("SETTINGS_NAV_PLAYBACK_AND_APP" => "Playback & app"); show-icon: true; icon-source: @image-url("../assets/images/icons/channels-outline.svg"); selected: root.active-category == 3; clicked => { scroll.viewport-y = 0px; root.active-category = 3; } }
+            MenuButton { unit: root.unit; label: @tr("SETTINGS_NAV_STREAMING" => "Streaming"); show-icon: true; icon-source: @image-url("../assets/images/icons/network.svg"); selected: root.active-category == 4; clicked => { scroll.viewport-y = 0px; root.active-category = 4; } }
+            Text { height: 2.2 * root.unit; text: @tr("Server Config"); color: Theme.text-primary; opacity: 0.45; font-size: 0.8 * root.unit; vertical-alignment: bottom; }
+            MenuButton { unit: root.unit; label: @tr("Dashboard"); show-icon: true; icon-source: @image-url("../assets/images/icons/speed.svg"); selected: root.active-category == 9; clicked => { scroll.viewport-y = 0px; root.active-category = 9; root.sc-action("refresh", ""); } }
+            MenuButton { unit: root.unit; label: @tr("Cache Config"); show-icon: true; icon-source: @image-url("../assets/images/icons/memory.svg"); selected: root.active-category == 10; clicked => { scroll.viewport-y = 0px; root.active-category = 10; root.sc-action("refresh", ""); } }
+            MenuButton { unit: root.unit; label: @tr("Server settings"); show-icon: true; icon-source: @image-url("../assets/images/icons/settings-outline.svg"); selected: root.active-category == 11; clicked => { scroll.viewport-y = 0px; root.active-category = 11; root.sc-action("settings", ""); } }
+            Text { height: 2.2 * root.unit; text: @tr("ACCOUNT" => "Account"); color: Theme.text-primary; opacity: 0.45; font-size: 0.8 * root.unit; vertical-alignment: bottom; }
+            MenuButton { unit: root.unit; label: @tr("USER_PROFILES_MANAGE_PROFILES" => "Manage profiles"); show-icon: true; icon-source: @image-url("../assets/images/icons/person-outline-edit.svg"); selected: root.active-category == 5; clicked => { scroll.viewport-y = 0px; root.active-category = 5; } }
+            MenuButton { unit: root.unit; label: @tr("ACCOUNT" => "Account"); show-icon: true; icon-source: @image-url("../assets/images/icons/person-outline.svg"); selected: root.active-category == 6; clicked => { scroll.viewport-y = 0px; root.active-category = 6; } }
+            Text { height: 2.2 * root.unit; text: @tr("SETTINGS_GROUP_HELP" => "Help"); color: Theme.text-primary; opacity: 0.45; font-size: 0.8 * root.unit; vertical-alignment: bottom; }
+            MenuButton { unit: root.unit; label: @tr("SETTINGS_NAV_SHORTCUTS" => "Shortcuts"); show-icon: true; icon-source: @image-url("../assets/images/icons/remote.svg"); selected: root.active-category == 7; clicked => { scroll.viewport-y = 0px; root.active-category = 7; } }
+            MenuButton { unit: root.unit; label: @tr("SETTINGS_NAV_HELP_AND_ABOUT" => "Help & about"); show-icon: true; icon-source: @image-url("../assets/images/icons/help.svg"); selected: root.active-category == 8; clicked => { scroll.viewport-y = 0px; root.active-category = 8; } }
+          }
+        }
+
+        scroll := ScrollView {
+            horizontal-stretch: 1;
+
+            VerticalLayout {
+                padding-left: 3 * root.unit;
+                padding-right: 3 * root.unit;
+                spacing: 0px;
+                alignment: start;
+
+                if (root.active-category == 11) : SettingsSection {
+                    unit: root.unit;
+                    width: 62 * root.unit;
+                    title: @tr("Server Config · Server settings");
+                    Text { height: 2.4 * root.unit; text: root.sc-dash.kind + " · " + root.sc-dash.url + "  ·  each change is saved on the server itself"; color: Theme.text-primary; opacity: 0.55; font-size: 0.85 * root.unit; vertical-alignment: top; overflow: elide; }
+                    if (root.sc-dash.status != "") : Text { height: 2.6 * root.unit; text: root.sc-dash.status; color: #e8c66a; font-size: 0.9 * root.unit; vertical-alignment: center; }
+                    for row in root.sc-settings : VerticalLayout {
+                        if (row.kind == "section") : SettingsSubheader { unit: root.unit; title: row.label; }
+                        if (row.kind != "section") : Rectangle {
+                            background: Theme.overlay;
+                            HorizontalLayout {
+                                padding-left: 1.4 * root.unit;
+                                padding-right: 1.4 * root.unit;
+                                padding-top: 0.9 * root.unit;
+                                padding-bottom: 0.9 * root.unit;
+                                spacing: 2 * root.unit;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 0.3 * root.unit;
+                                    Text { text: row.label; color: Theme.text-primary; font-size: root.unit; font-weight: 500; wrap: word-wrap; }
+                                    Text { text: row.description; color: Theme.text-primary; opacity: 0.5; font-size: 0.82 * root.unit; wrap: word-wrap; }
+                                }
+                                VerticalLayout {
+                                    width: 20 * root.unit;
+                                    alignment: center;
+                                    HorizontalLayout {
+                                        alignment: end;
+                                        spacing: 0.5 * root.unit;
+                                        if (row.kind == "bool") : ToggleSwitch { unit: root.unit; checked: row.on; toggled => { root.sc-setting-save(row.key, self.checked ? "true" : "false"); } }
+                                        if (row.kind == "readonly") : Text { text: row.value; color: Theme.text-primary; opacity: 0.6; font-size: 0.85 * root.unit; horizontal-alignment: right; wrap: word-wrap; width: 20 * root.unit; }
+                                        if (row.kind == "select") : SelectField {
+                                            width: 16 * root.unit;
+                                            unit: root.unit;
+                                            field-width: 16 * root.unit;
+                                            value: row.value;
+                                            options: row.options;
+                                            open: root.sc-open-key == row.key;
+                                            toggle => { root.sc-open-key = root.sc-open-key == row.key ? "" : row.key; }
+                                            selected(v) => { root.sc-open-key = ""; root.sc-setting-save(row.key, v); }
+                                        }
+                                        if (row.kind == "text" || row.kind == "number" || row.kind == "password") : HorizontalLayout {
+                                            spacing: 0.5 * root.unit;
+                                            tf := NativeTextField {
+                                                width: 13 * root.unit;
+                                                unit: root.unit;
+                                                text: row.value;
+                                                input-type: row.kind == "password" ? InputType.password : InputType.text;
+                                                accepted => { root.sc-setting-save(row.key, self.text); }
+                                            }
+                                            ScButton { unit: root.unit; width: 5.5 * root.unit; label: @tr("Save"); enabled: tf.text != row.value; clicked => { root.sc-setting-save(row.key, tf.text); } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (root.active-category == 9) : SettingsSection {
+                    unit: root.unit;
+                    width: 62 * root.unit;
+                    title: @tr("Server Config · Dashboard");
+                    SettingsCard {
+                        unit: root.unit;
+                        HorizontalLayout {
+                            height: 5.6 * root.unit;
+                            spacing: root.unit;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle { width: 0.8 * root.unit; height: 0.8 * root.unit; border-radius: self.width / 2; background: root.sc-dash.online ? #3cc47c : #e05555; }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 0.3 * root.unit;
+                                Text { text: root.sc-dash.kind + (root.sc-dash.online ? " · Online" : " · Offline"); color: Theme.text-primary; font-size: 1.1 * root.unit; font-weight: 600; }
+                                Text { text: root.sc-dash.url; color: Theme.text-primary; opacity: 0.55; font-size: 0.85 * root.unit; overflow: elide; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 0.3 * root.unit;
+                                Text { text: root.sc-dash.version; color: Theme.text-primary; opacity: 0.7; font-size: 0.85 * root.unit; horizontal-alignment: right; }
+                                Text { text: root.sc-dash.uptime; color: Theme.text-primary; opacity: 0.55; font-size: 0.85 * root.unit; horizontal-alignment: right; }
+                            }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("Live (last 2 minutes)"); }
+                    HorizontalLayout {
+                        spacing: 0.8 * root.unit;
+                        for c in root.sc-charts : ScChart { unit: root.unit; chart: c; }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("Summary"); }
+                    HorizontalLayout {
+                        spacing: root.unit;
+                        ScTile { unit: root.unit; label: @tr("CACHE"); value: root.sc-dash.cache-text; sub: root.sc-dash.cache-sub; fraction: root.sc-dash.cache-fraction; }
+                        ScTile { unit: root.unit; label: @tr("NETWORK"); value: root.sc-dash.net-text; sub: root.sc-dash.net-sub; }
+                        ScTile { unit: root.unit; label: @tr("TORRENTS"); value: root.sc-dash.torrents-text; sub: root.sc-dash.torrents-sub; }
+                        ScTile { unit: root.unit; label: @tr("TRANSCODING"); value: root.sc-dash.transcode-text; sub: root.sc-dash.transcode-sub; }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("Active torrents"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        if (root.sc-torrents.length == 0) : Text { height: 3.5 * root.unit; text: @tr("Nothing is downloading or playing now."); color: Theme.text-primary; opacity: 0.55; font-size: 0.9 * root.unit; vertical-alignment: center; }
+                        for t in root.sc-torrents : HorizontalLayout {
+                            height: 3.5 * root.unit;
+                            spacing: root.unit;
+                            Text { horizontal-stretch: 1; text: (t.playing ? "Playing · " : "") + t.title; color: Theme.text-primary; font-size: 0.95 * root.unit; vertical-alignment: center; overflow: elide; }
+                            VerticalLayout { width: 9 * root.unit; alignment: center; ScBar { fraction: t.progress; } }
+                            Text { width: 3.5 * root.unit; text: Math.round(t.progress * 100) + "%"; color: Theme.text-primary; opacity: 0.7; font-size: 0.85 * root.unit; vertical-alignment: center; horizontal-alignment: right; }
+                            Text { width: 6 * root.unit; text: t.speed; color: Theme.text-primary; opacity: 0.7; font-size: 0.85 * root.unit; vertical-alignment: center; horizontal-alignment: right; }
+                            Text { width: 5 * root.unit; text: t.peers; color: Theme.text-primary; opacity: 0.7; font-size: 0.85 * root.unit; vertical-alignment: center; horizontal-alignment: right; }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("Hardware & network"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsValue { unit: root.unit; label: @tr("Hardware encoders"); value: root.sc-dash.encoders; }
+                        SettingsValue { unit: root.unit; label: @tr("Torrent profile"); value: root.sc-dash.profile; }
+                        SettingsValue { unit: root.unit; label: @tr("Server memory"); value: root.sc-dash.memory; }
+                        SettingsValue { unit: root.unit; label: @tr("Network interfaces"); value: root.sc-dash.interfaces; }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("Services"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsValue { unit: root.unit; label: @tr("MyPlaylist"); value: root.sc-dash.myplaylist; }
+                        SettingsValue { unit: root.unit; label: @tr("Subtitles kept on the server"); value: root.sc-dash.subtitles; }
+                        SettingsValue { unit: root.unit; label: @tr("Web player proxy"); value: root.sc-dash.proxy; }
+                        SettingsLink { unit: root.unit; label: @tr("Open the web player of this server"); clicked => { root.open-external-url(root.sc-dash.url + "/web/"); } }
+                    }
+                    if (root.sc-dash.status != "") : Text { height: 3 * root.unit; text: root.sc-dash.status; color: #ff8080; font-size: 0.85 * root.unit; vertical-alignment: center; }
+                }
+                if (root.active-category == 10) : SettingsSection {
+                    unit: root.unit;
+                    width: 62 * root.unit;
+                    title: @tr("Server Config · Cache Config");
+                    Text { height: 2.4 * root.unit; text: root.sc-dash.kind + " · " + root.sc-dash.url; color: Theme.text-primary; opacity: 0.55; font-size: 0.85 * root.unit; vertical-alignment: top; overflow: elide; }
+                    SettingsCard {
+                        unit: root.unit;
+                        VerticalLayout {
+                            padding-top: root.unit;
+                            padding-bottom: 0.6 * root.unit;
+                            spacing: 0.6 * root.unit;
+                            HorizontalLayout {
+                                Text { horizontal-stretch: 1; text: root.sc-dash.cache-text + "  ·  " + root.sc-dash.cache-sub; color: Theme.text-primary; font-size: 0.95 * root.unit; }
+                                Text { text: root.sc-dash.pinned-text; color: #e8c66a; font-size: 0.85 * root.unit; }
+                            }
+                            ScBar { fraction: root.sc-dash.cache-fraction; second: root.sc-dash.pinned-fraction; }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SERVER_CACHE_SIZE" => "Cache size");
+                            description: @tr("Saved on the server itself, for every app and the web player.");
+                            SelectField {
+                                width: 16 * root.unit;
+                                value: root.torrent-cache-size;
+                                options: ["No Caching", "2.0 GiB", "5.0 GiB", "8.0 GiB", "10.0 GiB", "50.0 GiB", "100.0 GiB", "Infinite"];
+                                open <=> root.sc-cache-size-open;
+                                selected(val) => {
+                                    root.sc-cache-size-open = false;
+                                    root.torrent-cache-size = val;
+                                    root.apply-cache-settings(
+                                        val == "No Caching" ? 0.0 :
+                                        (val == "2.0 GiB" ? 2.0 :
+                                        (val == "5.0 GiB" ? 5.0 :
+                                        (val == "8.0 GiB" ? 8.0 : val == "10.0 GiB" ? 10.0 : (val == "50.0 GiB" ? 50.0 : (val == "100.0 GiB" ? 100.0 : 1000000.0)))))
+                                    );
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Automatic cleanup");
+                            description: @tr("Files unused for 30 days, then the oldest over the limit. Pinned and playing are kept.");
+                            Text { text: @tr("On"); color: Theme.text-primary; opacity: 0.7; font-size: root.unit; vertical-alignment: center; }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("Send a film to the server"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: root.sc-upload-film != "" ? root.sc-upload-film : @tr("Film");
+                            description: @tr("Video file (mkv, mp4, avi...). It goes into the cache and MyPlaylist for every account.");
+                            ScButton { unit: root.unit; width: 9 * root.unit; label: @tr("Choose film"); enabled: root.sc-busy == ""; clicked => { root.sc-action("pick-film", ""); } }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Subtitles (optional)");
+                            description: root.sc-upload-subs != "" ? root.sc-upload-subs : @tr("Without subtitles, or choose .srt / .vtt / .ass files to send with the film.");
+                            HorizontalLayout {
+                                spacing: 0.5 * root.unit;
+                                if (root.sc-upload-subs != "") : ScButton { unit: root.unit; width: 9 * root.unit; label: @tr("Without subtitles"); enabled: root.sc-busy == ""; clicked => { root.sc-action("clear-film-subs", ""); } }
+                                ScButton { unit: root.unit; width: 9 * root.unit; label: @tr("Choose subtitles"); enabled: root.sc-busy == ""; clicked => { root.sc-action("pick-film-subs", ""); } }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: root.sc-busy != "" ? root.sc-busy : (root.sc-upload-film != "" ? @tr("Ready to send") : @tr("Choose a film first"));
+                            ScButton { unit: root.unit; width: 9 * root.unit; label: @tr("Send"); enabled: root.sc-upload-film != "" && root.sc-busy == ""; clicked => { root.sc-action("send-film", ""); } }
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-top: 1.4 * root.unit;
+                        padding-bottom: 0.8 * root.unit;
+                        spacing: 0.6 * root.unit;
+                        alignment: start;
+                        ScChip { unit: root.unit; label: @tr("All"); selected: root.sc-filter == 0; clicked => { root.sc-filter = 0; root.sc-action("refresh", ""); } }
+                        ScChip { unit: root.unit; label: @tr("Pinned"); selected: root.sc-filter == 1; clicked => { root.sc-filter = 1; root.sc-action("refresh", ""); } }
+                        ScChip { unit: root.unit; label: @tr("Downloading"); selected: root.sc-filter == 2; clicked => { root.sc-filter = 2; root.sc-action("refresh", ""); } }
+                        ScChip { unit: root.unit; label: @tr("Complete"); selected: root.sc-filter == 3; clicked => { root.sc-filter = 3; root.sc-action("refresh", ""); } }
+                    }
+                    SettingsCard {
+                        unit: root.unit;
+                        HorizontalLayout {
+                            height: 2.6 * root.unit;
+                            spacing: 0.8 * root.unit;
+                            Text { horizontal-stretch: 1; text: @tr("Title"); color: Theme.text-primary; opacity: 0.5; font-size: 0.8 * root.unit; vertical-alignment: center; }
+                            Text { width: 5 * root.unit; text: @tr("Size"); color: Theme.text-primary; opacity: 0.5; font-size: 0.8 * root.unit; vertical-alignment: center; }
+                            Text { width: 9 * root.unit; text: @tr("State"); color: Theme.text-primary; opacity: 0.5; font-size: 0.8 * root.unit; vertical-alignment: center; }
+                            Text { width: 3.6 * root.unit; text: @tr("Pin"); color: Theme.text-primary; opacity: 0.5; font-size: 0.8 * root.unit; vertical-alignment: center; }
+                            Rectangle { width: 23.6 * root.unit; }
+                        }
+                        if (root.sc-items.length == 0) : Text { height: 3.5 * root.unit; text: @tr("No torrents here."); color: Theme.text-primary; opacity: 0.55; font-size: 0.9 * root.unit; vertical-alignment: center; }
+                        for it in root.sc-items : VerticalLayout {
+                            HorizontalLayout {
+                                height: 4.8 * root.unit;
+                                spacing: 0.8 * root.unit;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 0.25 * root.unit;
+                                    Text { text: it.title; color: Theme.text-primary; font-size: 0.95 * root.unit; font-weight: 600; overflow: elide; }
+                                    Text { text: it.detail; color: Theme.text-primary; opacity: 0.5; font-size: 0.78 * root.unit; overflow: elide; }
+                                }
+                                Text { width: 5 * root.unit; text: it.size; color: Theme.text-primary; opacity: 0.8; font-size: 0.85 * root.unit; vertical-alignment: center; }
+                                VerticalLayout {
+                                    width: 9 * root.unit;
+                                    alignment: center;
+                                    spacing: 0.35 * root.unit;
+                                    Text { text: it.state; color: it.playing ? #3cc47c : Theme.text-primary; font-size: 0.82 * root.unit; overflow: elide; }
+                                    ScBar { fraction: it.progress; }
+                                }
+                                VerticalLayout {
+                                    width: 3.6 * root.unit;
+                                    alignment: center;
+                                    ToggleSwitch { unit: root.unit; checked: it.pinned; toggled => { root.sc-action(self.checked ? "pin" : "unpin", it.hash); } }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    ScButton {
+                                        unit: root.unit;
+                                        width: 6 * root.unit;
+                                        label: root.sc-open-hash == it.hash ? @tr("Close") : @tr("Files");
+                                        clicked => { root.sc-action("files", root.sc-open-hash == it.hash ? "" : it.hash); }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    ScButton {
+                                        unit: root.unit;
+                                        width: 10 * root.unit;
+                                        label: it.complete ? (it.sub-label != "" ? it.sub-label : @tr("Complete")) : (it.downloading ? @tr("Stop") : @tr("Resume"));
+                                        enabled: it.complete ? it.sub-action != "" : !it.playing;
+                                        clicked => { root.sc-action(it.complete ? it.sub-action : (it.downloading ? "stop" : "resume"), it.hash); }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    ScButton {
+                                        unit: root.unit;
+                                        danger: true;
+                                        width: 6 * root.unit;
+                                        label: it.playing ? @tr("Playing") : @tr("Delete");
+                                        enabled: !it.playing;
+                                        clicked => { root.sc-confirm-hash = it.hash; root.sc-confirm-title = it.title; }
+                                    }
+                                }
+                            }
+                            if (root.sc-open-hash == it.hash) : Rectangle {
+                                background: Theme.text-primary.with-alpha(0.05);
+                                border-radius: root.unit;
+                                VerticalLayout {
+                                    padding: 0.8 * root.unit;
+                                    spacing: 0.3 * root.unit;
+                                    if (root.sc-files.length == 0) : Text { height: 2.6 * root.unit; text: @tr("Loading..."); color: Theme.text-primary; opacity: 0.6; font-size: 0.85 * root.unit; vertical-alignment: center; }
+                                    for f in root.sc-files : HorizontalLayout {
+                                        height: 2.8 * root.unit;
+                                        spacing: 0.8 * root.unit;
+                                        Text { width: 2.6 * root.unit; text: f.kind; color: Theme.text-primary; opacity: 0.5; font-size: 0.7 * root.unit; font-weight: 700; vertical-alignment: center; }
+                                        Text { horizontal-stretch: 1; text: f.name; color: f.kind == "PT" ? #3cc47c : Theme.text-primary; opacity: 0.85; font-size: 0.85 * root.unit; vertical-alignment: center; overflow: elide; }
+                                        Text { width: 5 * root.unit; text: f.size; color: Theme.text-primary; opacity: 0.55; font-size: 0.8 * root.unit; vertical-alignment: center; }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            width: 7.5 * root.unit;
+                                            if (f.kind != "PT") : ScButton {
+                                                unit: root.unit;
+                                                width: 7.5 * root.unit;
+                                                label: f.kind == "FILM" && !f.present ? @tr("Not on disk") : @tr("Download");
+                                                enabled: f.present && root.sc-busy == "";
+                                                clicked => { root.sc-action(f.kind == "FILM" ? "dl-file" : "dl-sub", it.hash + "|" + f.key + "|" + f.name); }
+                                            }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            width: 10 * root.unit;
+                                            if (f.sub-label != "") : ScButton {
+                                                unit: root.unit;
+                                                width: 10 * root.unit;
+                                                label: f.sub-label;
+                                                enabled: f.sub-action != "";
+                                                clicked => { root.sc-action(f.sub-action, it.hash + "|" + f.key); }
+                                            }
+                                            if (f.kind == "SUB") : ScButton {
+                                                unit: root.unit;
+                                                width: 6.2 * root.unit;
+                                                danger: true;
+                                                label: @tr("Delete");
+                                                clicked => { root.sc-sub-confirm-hash = it.hash; root.sc-sub-confirm-key = f.key; root.sc-sub-confirm-name = f.name; }
+                                            }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        height: 3 * root.unit;
+                                        spacing: 0.8 * root.unit;
+                                        Text { horizontal-stretch: 1; text: root.sc-busy != "" ? root.sc-busy : @tr("Add subtitles to this film (offered by MyPlaylist to every account)"); color: Theme.text-primary; opacity: 0.7; font-size: 0.85 * root.unit; vertical-alignment: center; overflow: elide; }
+                                        VerticalLayout { alignment: center; ScButton { unit: root.unit; width: 9 * root.unit; label: @tr("Send subtitles"); enabled: root.sc-busy == ""; clicked => { root.sc-action("add-subs", it.hash); } } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (root.sc-dash.status != "") : Text { height: 3 * root.unit; wrap: word-wrap; text: root.sc-dash.status; color: #e8c66a; font-size: 0.85 * root.unit; vertical-alignment: center; }
+                }
+                if (root.active-category == 0) : SettingsSection {
+                    unit: root.unit;
+                    title: @tr("INTERFACE" => "Interface");
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_GROUP_LANGUAGE_DISPLAY" => "Language & display"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_UI_LANGUAGE" => "UI Language");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.interface-language;
+                                options: root.interface-language-options;
+                                open: root.interface-language-open;
+                                toggle => { root.interface-language-open = !root.interface-language-open; }
+                                selected(value) => {
+                                    root.interface-language-open = false;
+                                    root.interface-language = value;
+                                    root.change-interface-language(value);
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("THEME" => "Theme");
+                            description: @tr("Same themes as the web player. The choice follows the account.");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.interface-theme;
+                                options: root.interface-theme-options;
+                                open: root.interface-theme-open;
+                                toggle => { root.interface-theme-open = !root.interface-theme-open; }
+                                selected(value) => {
+                                    root.interface-theme-open = false;
+                                    root.interface-theme = value;
+                                    root.change-interface-theme(value);
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Theme Customization & Colors");
+                            description: @tr("Customize UI colors, theme presets, and component styles.");
+                            PillButton {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                label: @tr("Open Theme Studio");
+                                outlined: true;
+                                clicked => { root.open-theme-studio(); }
+                            }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_GROUP_BEHAVIOR" => "Behavior"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_BLUR_UNWATCHED_IMAGE" => "Blur unwatched episodes image");
+                            ToggleSwitch { unit: root.unit; checked: root.hide-spoilers; toggled => { root.change-hide-spoilers(self.checked); } }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_GAMEPAD" => "Enable gamepad support");
+                            ToggleSwitch { unit: root.unit; checked: root.gamepad-support; toggled => { root.change-gamepad-support(self.checked); } }
+                        }
+                    }
+                }
+                if (root.active-category == 1) : SettingsSection {
+                    unit: root.unit;
+                    title: @tr("SETTINGS_NAV_PLAYER" => "Player");
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_SECTION_SUBTITLES" => "Subtitles"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SUBTITLES_LANGUAGE" => "Default Subtitles Language");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.subtitles-language;
+                                options: root.subtitles-language-options.length > 0 ? root.subtitles-language-options : root.interface-language-options;
+                                open: root.subtitles-language-open;
+                                toggle => { root.subtitles-language-open = !root.subtitles-language-open; }
+                                selected(value) => {
+                                    root.subtitles-language-open = false;
+                                    root.subtitles-language = value;
+                                    root.change-subtitles-language(value);
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SUBTITLES_AUTO_SELECT" => "Automatic subtitles selection");
+                            ToggleSwitch { unit: root.unit; checked: root.subtitles-auto-select; toggled => { root.change-subtitles-auto-select(self.checked); } }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SUBTITLES_FONT" => "Subtitles font");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.subtitles-font != "" ? root.subtitles-font : "Roboto";
+                                options: ["PlusJakartaSans", "Roboto", "Arial", "Helvetica", "Times New Roman", "Verdana", "Courier", "Lucida Console", "sans-serif", "serif", "monospace"];
+                                open: root.subtitles-font-open;
+                                toggle => { root.subtitles-font-open = !root.subtitles-font-open; }
+                                selected(value) => {
+                                    root.subtitles-font-open = false;
+                                    root.subtitles-font = value;
+                                    root.change-subtitles-font(value);
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SUBTITLES_SIZE" => "Default Subtitles Size");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.subtitles-size != "" ? (root.subtitles-size + (root.subtitles-size == "75" || root.subtitles-size == "100" || root.subtitles-size == "125" || root.subtitles-size == "150" || root.subtitles-size == "175" || root.subtitles-size == "200" || root.subtitles-size == "250" ? "%" : "")) : "100%";
+                                options: ["75%", "100%", "125%", "150%", "175%", "200%", "250%"];
+                                open: root.subtitles-size-open;
+                                toggle => { root.subtitles-size-open = !root.subtitles-size-open; }
+                                selected(value) => {
+                                    root.subtitles-size-open = false;
+                                    root.subtitles-size = value;
+                                    root.change-subtitles-size(value);
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Bold subtitles");
+                            ToggleSwitch { unit: root.unit; checked: root.subtitles-bold; toggled => { root.change-subtitles-bold(self.checked); } }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SUBTITLES_COLOR" => "Subtitles color");
+                            ColorInput {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                use-popup: false;
+                                value: root.subtitles-text-color;
+                                open-requested(value) => {
+                                    root.color-dialog-kind = 1;
+                                    root.color-dialog-value = value;
+                                    root.color-dialog-open = true;
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SUBTITLES_COLOR_BACKGROUND" => "Subtitles background color");
+                            ColorInput {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                use-popup: false;
+                                value: root.subtitles-background-color;
+                                open-requested(value) => {
+                                    root.color-dialog-kind = 2;
+                                    root.color-dialog-value = value;
+                                    root.color-dialog-open = true;
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SUBTITLES_COLOR_OUTLINE" => "Subtitles outline color");
+                            ColorInput {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                use-popup: false;
+                                value: root.subtitles-outline-color;
+                                open-requested(value) => {
+                                    root.color-dialog-kind = 3;
+                                    root.color-dialog-value = value;
+                                    root.color-dialog-open = true;
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("PLAYER_SUBTITLES_VERTICAL_POSITION" => "Vertical Position");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.subtitles-offset != "" ? (root.subtitles-offset + (root.subtitles-offset == "0" || root.subtitles-offset == "5" || root.subtitles-offset == "10" || root.subtitles-offset == "15" || root.subtitles-offset == "20" || root.subtitles-offset == "25" || root.subtitles-offset == "30" ? "%" : "")) : "5%";
+                                options: ["0%", "5%", "10%", "15%", "20%", "25%", "30%"];
+                                open: root.subtitles-offset-open;
+                                toggle => { root.subtitles-offset-open = !root.subtitles-offset-open; }
+                                selected(value) => {
+                                    root.subtitles-offset-open = false;
+                                    root.subtitles-offset = value;
+                                    root.change-subtitles-offset(value);
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_ASS_SUBTITLES_STYLING" => "Style ASS subtitles");
+                            ToggleSwitch {
+                                unit: root.unit;
+                                checked: root.ass-subtitles-styling;
+                                toggled => { root.change-ass-subtitles-styling(self.checked); }
+                            }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_SECTION_AUDIO" => "Audio"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_DEFAULT_AUDIO_TRACK" => "Default Audio Track");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.audio-language != "" ? root.audio-language : "English";
+                                options: root.subtitles-language-options.length > 0 ? root.subtitles-language-options : root.interface-language-options;
+                                open: root.audio-language-open;
+                                toggle => { root.audio-language-open = !root.audio-language-open; }
+                                selected(value) => {
+                                    root.audio-language-open = false;
+                                    root.audio-language = value;
+                                    root.change-audio-language(value);
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Spatial Audio Mode");
+                            description: root.spatial-audio-status;
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.spatial-audio-mode;
+                                options: ["Disabled", "Omniphony 3D", "Binaural HRTF", "7.1 Virtual Surround"];
+                                option-enabled: [true, root.omniphony-audio-available, true, true];
+                                open: root.spatial-audio-mode-open;
+                                toggle => { root.spatial-audio-mode-open = !root.spatial-audio-mode-open; }
+                                selected(value) => {
+                                    root.spatial-audio-mode-open = false;
+                                    root.spatial-audio-mode = value;
+                                    root.change-spatial-audio-mode(value);
+                                }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio-available) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Omniphony output");
+                            description: @tr("Speaker-array rendering or two-channel binaural headphone rendering.");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.omniphony-audio.headphones ? @tr("Headphones") : @tr("Speakers");
+                                options: [@tr("Headphones"), @tr("Speakers")];
+                                open: root.omniphony-output-mode-open;
+                                toggle => { root.omniphony-output-mode-open = !root.omniphony-output-mode-open; }
+                                selected(value) => {
+                                    root.omniphony-output-mode-open = false;
+                                    root.change-omniphony-bool("headphones", value == @tr("Headphones"));
+                                }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio-available && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Headphone HRTF");
+                            description: @tr("Select a measured, analytic, parametric, or personalized HRTF.");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.omniphony-audio.hrir-source == "synthetic" ? @tr("Synthetic")
+                                    : (root.omniphony-audio.hrir-source == "pinna" ? @tr("Pinna (parametric)")
+                                    : (root.omniphony-audio.hrir-source == "prtf" ? @tr("PRTF (Spagnol)")
+                                    : (root.omniphony-audio.hrir-source == "sofa" ? @tr("SOFA file")
+                                    : @tr("KEMAR (measured)"))));
+                                options: [@tr("KEMAR (measured)"), @tr("Synthetic"), @tr("Pinna (parametric)"), @tr("PRTF (Spagnol)"), @tr("SOFA file")];
+                                open: root.omniphony-hrir-source-open;
+                                toggle => { root.omniphony-hrir-source-open = !root.omniphony-hrir-source-open; }
+                                selected(value) => {
+                                    root.omniphony-hrir-source-open = false;
+                                    root.change-omniphony-string("hrir_source",
+                                        value == @tr("Synthetic") ? "synthetic"
+                                        : (value == @tr("Pinna (parametric)") ? "pinna"
+                                        : (value == @tr("PRTF (Spagnol)") ? "prtf"
+                                        : (value == @tr("SOFA file") ? "sofa" : "saf"))));
+                                }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.hrir-source == "sofa") : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SOFA HRTF file");
+                            description: @tr("Enter the full path to a local .sofa file and press Enter.");
+                            NativeTextField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                text: root.omniphony-audio.sofa-path;
+                                placeholder-text: @tr("Path to .sofa file");
+                                accepted => { root.change-omniphony-string("sofa_path", self.text); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.hrir-source == "sofa") : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Public HRTF library");
+                            description: @tr("Browse the SOFA Acoustics database in your browser, then use a downloaded file above.");
+                            PillButton {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                label: @tr("Open SOFA database");
+                                outlined: true;
+                                clicked => { root.open-external-url("https://www.sofacoustics.org/data/"); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.hrir-source == "pinna") : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Pinna preset");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.omniphony-audio.pinna-preset == "rd" ? "RD" : "PB & NH";
+                                options: ["PB & NH", "RD"];
+                                open: root.omniphony-pinna-preset-open;
+                                toggle => { root.omniphony-pinna-preset-open = !root.omniphony-pinna-preset-open; }
+                                selected(value) => {
+                                    root.omniphony-pinna-preset-open = false;
+                                    root.change-omniphony-string("pinna_preset", value == "RD" ? "rd" : "pbnh");
+                                }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.hrir-source == "pinna") : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Pinna elevation factor");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.pinna-d-scale-pct;
+                                minimum: 50;
+                                maximum: 150;
+                                step: 5;
+                                suffix: "%";
+                                committed(value) => { root.change-omniphony-number("pinna_d_scale_pct", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.hrir-source == "pinna") : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Pinna echo depth");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.pinna-depth-pct;
+                                minimum: 0;
+                                maximum: 100;
+                                step: 5;
+                                suffix: "%";
+                                committed(value) => { root.change-omniphony-number("pinna_depth_pct", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.hrir-source == "prtf") : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("PRTF notch frequency scale");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.prtf-frequency-scale-pct;
+                                minimum: 50;
+                                maximum: 150;
+                                step: 5;
+                                suffix: "%";
+                                committed(value) => { root.change-omniphony-number("prtf_frequency_scale_pct", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.hrir-source == "prtf") : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("PRTF pinna coloration");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.prtf-depth-pct;
+                                minimum: 0;
+                                maximum: 100;
+                                step: 5;
+                                suffix: "%";
+                                committed(value) => { root.change-omniphony-number("prtf_depth_pct", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Head radius");
+                            description: @tr("Half the listener's ear-to-ear distance for the ITD model.");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.head-radius-cm;
+                                minimum: 5;
+                                maximum: 15;
+                                step: 0.1;
+                                suffix: " cm";
+                                committed(value) => { root.change-omniphony-number("head_radius_cm", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Distance scale");
+                            description: @tr("Metres represented by one ADM unit.");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.unit-scale-m;
+                                minimum: 0.1;
+                                maximum: 10;
+                                step: 0.1;
+                                suffix: " m/unit";
+                                committed(value) => { root.change-omniphony-number("unit_scale_m", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Air absorption");
+                            description: @tr("Roll off high frequencies as sources move farther away.");
+                            ToggleSwitch {
+                                unit: root.unit;
+                                checked: root.omniphony-audio.air-absorption;
+                                toggled => { root.change-omniphony-bool("air_absorption", self.checked); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Early reflections");
+                            description: @tr("Use six first-order listening-room reflections for externalization.");
+                            ToggleSwitch {
+                                unit: root.unit;
+                                checked: root.omniphony-audio.reflections-enabled;
+                                toggled => { root.change-omniphony-bool("reflections_enabled", self.checked); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.reflections-enabled) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Reflection level");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.reflection-level * 100;
+                                minimum: 0;
+                                maximum: 100;
+                                step: 1;
+                                suffix: "%";
+                                committed(value) => { root.change-omniphony-number("reflection_level", value / 100); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.reflections-enabled) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Listening room width");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.room-width-m;
+                                minimum: 1;
+                                maximum: 20;
+                                step: 0.1;
+                                suffix: " m";
+                                committed(value) => { root.change-omniphony-number("room_width_m", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.reflections-enabled) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Listening room depth");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.room-depth-m;
+                                minimum: 1;
+                                maximum: 20;
+                                step: 0.1;
+                                suffix: " m";
+                                committed(value) => { root.change-omniphony-number("room_depth_m", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.reflections-enabled) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Listening room height");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.room-height-m;
+                                minimum: 1;
+                                maximum: 20;
+                                step: 0.1;
+                                suffix: " m";
+                                committed(value) => { root.change-omniphony-number("room_height_m", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Late reverb");
+                            description: @tr("Add a short listening-room tail to improve externalization and distance cues.");
+                            ToggleSwitch {
+                                unit: root.unit;
+                                checked: root.omniphony-audio.reverb-enabled;
+                                toggled => { root.change-omniphony-bool("reverb_enabled", self.checked); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.reverb-enabled) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Reverb level");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.reverb-level * 100;
+                                minimum: 0;
+                                maximum: 100;
+                                step: 1;
+                                suffix: "%";
+                                committed(value) => { root.change-omniphony-number("reverb_level", value / 100); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.reverb-enabled) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Reverb decay time (RT60)");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.reverb-rt60-s;
+                                minimum: 0.1;
+                                maximum: 3;
+                                step: 0.05;
+                                suffix: " s";
+                                committed(value) => { root.change-omniphony-number("reverb_rt60_s", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones && root.omniphony-audio.reverb-enabled) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Reverb pre-delay");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.reverb-predelay-ms;
+                                minimum: 0;
+                                maximum: 100;
+                                step: 1;
+                                suffix: " ms";
+                                committed(value) => { root.change-omniphony-number("reverb_predelay_ms", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Head-tracking OSC address");
+                            description: @tr("Leave empty to disable tracking. Sensors2OSC typically uses /gamerotationvector.");
+                            NativeTextField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                text: root.omniphony-audio.tracking-address;
+                                placeholder-text: "/gamerotationvector";
+                                accepted => { root.change-omniphony-string("tracking_address", self.text); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Head-tracking format");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.omniphony-audio.tracking-format == "quat" ? @tr("Quaternion")
+                                    : (root.omniphony-audio.tracking-format == "rotvec" ? @tr("Rotation vector")
+                                    : (root.omniphony-audio.tracking-format == "euler" ? @tr("Euler") : @tr("Auto")));
+                                options: [@tr("Auto"), @tr("Quaternion"), @tr("Rotation vector"), @tr("Euler")];
+                                open: root.omniphony-tracking-format-open;
+                                toggle => { root.omniphony-tracking-format-open = !root.omniphony-tracking-format-open; }
+                                selected(value) => {
+                                    root.omniphony-tracking-format-open = false;
+                                    root.change-omniphony-string("tracking_format",
+                                        value == @tr("Quaternion") ? "quat"
+                                        : (value == @tr("Rotation vector") ? "rotvec"
+                                        : (value == @tr("Euler") ? "euler" : "auto")));
+                                }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Head-tracking smoothing");
+                            SettingsSlider {
+                                unit: root.unit;
+                                value: root.omniphony-audio.tracking-smoothing * 100;
+                                minimum: 0;
+                                maximum: 99;
+                                step: 1;
+                                suffix: "%";
+                                committed(value) => { root.change-omniphony-number("tracking_smoothing", value / 100); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Invert head rotation");
+                            ToggleSwitch {
+                                unit: root.unit;
+                                checked: root.omniphony-audio.tracking-invert;
+                                toggled => { root.change-omniphony-bool("tracking_invert", self.checked); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Head-tracking receive port");
+                            description: @tr("UDP port used by Sensors2OSC and Omniphony live controls.");
+                            NumberInput {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                value: root.omniphony-audio.osc-rx-port;
+                                has-explicit-minimum: true;
+                                minimum: 1;
+                                has-maximum: true;
+                                maximum: 65535;
+                                submitted(value) => { root.change-omniphony-number("osc_rx_port", value); }
+                            }
+                        }
+
+                        if (root.spatial-audio-mode == "Omniphony 3D" && root.omniphony-audio.headphones) : SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Head-tracking center");
+                            description: @tr("Look toward the screen, then set the current orientation as forward.");
+                            PillButton {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                label: @tr("Recenter");
+                                outlined: true;
+                                enabled: root.omniphony-audio.tracking-address != "";
+                                clicked => { root.recenter-omniphony-head(); }
+                            }
+                        }
+
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_SECTION_CONTROLS" => "Controls"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SEEK_KEY" => "Arrow keys seek time");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.seek-duration != "" ? (root.seek-duration + (root.seek-duration == "3" || root.seek-duration == "5" || root.seek-duration == "10" || root.seek-duration == "15" || root.seek-duration == "20" || root.seek-duration == "30" ? " sec" : "")) : "10 sec";
+                                options: ["3 sec", "5 sec", "10 sec", "15 sec", "20 sec", "30 sec"];
+                                open: root.seek-duration-open;
+                                toggle => { root.seek-duration-open = !root.seek-duration-open; }
+                                selected(value) => {
+                                    root.seek-duration-open = false;
+                                    root.seek-duration = value;
+                                    root.change-seek-duration(value);
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SEEK_KEY_SHIFT" => "Arrow keys seek time when Shift key is held");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.seek-short-duration != "" ? (root.seek-short-duration + (root.seek-short-duration == "3" || root.seek-short-duration == "5" || root.seek-short-duration == "10" || root.seek-short-duration == "15" || root.seek-short-duration == "20" || root.seek-short-duration == "30" ? " sec" : "")) : "3 sec";
+                                options: ["3 sec", "5 sec", "10 sec", "15 sec", "20 sec", "30 sec"];
+                                open: root.seek-short-duration-open;
+                                toggle => { root.seek-short-duration-open = !root.seek-short-duration-open; }
+                                selected(value) => {
+                                    root.seek-short-duration-open = false;
+                                    root.seek-short-duration = value;
+                                    root.change-seek-short-duration(value);
+                                }
+                            }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_SECTION_AUTO_PLAY" => "Auto play"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("AUTO_PLAY" => "Auto-Play Next Episode");
+                            ToggleSwitch { unit: root.unit; checked: root.binge-watching; toggled => { root.change-binge-watching(self.checked); } }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_NEXT_VIDEO_POPUP_DURATION" => "Next video popup duration");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.next-video-popup-duration == "0" || root.next-video-popup-duration == "Disabled" ? "Disabled" : (root.next-video-popup-duration + (root.next-video-popup-duration == "5" || root.next-video-popup-duration == "10" || root.next-video-popup-duration == "15" || root.next-video-popup-duration == "20" || root.next-video-popup-duration == "25" || root.next-video-popup-duration == "30" || root.next-video-popup-duration == "35" || root.next-video-popup-duration == "40" || root.next-video-popup-duration == "45" || root.next-video-popup-duration == "50" || root.next-video-popup-duration == "55" || root.next-video-popup-duration == "60" ? " sec" : ""));
+                                options: ["Disabled", "5 sec", "10 sec", "15 sec", "20 sec", "25 sec", "30 sec", "35 sec", "40 sec", "45 sec", "50 sec", "55 sec", "60 sec"];
+                                open: root.next-video-popup-duration-open;
+                                toggle => { root.next-video-popup-duration-open = !root.next-video-popup-duration-open; }
+                                selected(value) => {
+                                    root.next-video-popup-duration-open = false;
+                                    root.next-video-popup-duration = value;
+                                    root.change-next-video-popup-duration(value);
+                                }
+                            }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_SECTION_ADVANCED" => "Advanced"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_PLAY_IN_EXTERNAL_PLAYER" => "Play in external player");
+                            SelectField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                field-width: 16 * root.unit;
+                                value: root.external-player != "" ? root.external-player : "Disabled";
+                                options: ["Disabled", "VLC", "MPV", "MPC-HC", "IINA", "Just Player", "MX Player"];
+                                open: root.external-player-open;
+                                toggle => { root.external-player-open = !root.external-player-open; }
+                                selected(value) => {
+                                    root.external-player-open = false;
+                                    root.external-player = value;
+                                    root.change-external-player(value);
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Timeline thumbnail previews");
+                            description: @tr("Keeps a lightweight paused decoder ready while a video is open.")
+                                + " " + root.thumbnail-preview-status;
+                            ToggleSwitch {
+                                unit: root.unit;
+                                checked: root.thumbnail-previews;
+                                toggled => {
+                                    root.thumbnail-previews = self.checked;
+                                    root.change-thumbnail-previews(self.checked);
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: "TheIntroDB API Key";
+                            description: @tr("Optional API Key for TheIntroDB Premium.");
+                            NativeTextField {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                text: root.tidb-api-key;
+                                placeholder-text: @tr("Leave empty for free tier");
+                                accepted => { root.change-tidb-api-key(self.text); }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Show Skip Intro Button");
+                            ToggleSwitch { unit: root.unit; checked: root.tidb-show-intro; toggled => { root.change-tidb-show-intro(self.checked); } }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Show Skip Recap Button");
+                            ToggleSwitch { unit: root.unit; checked: root.tidb-show-recap; toggled => { root.change-tidb-show-recap(self.checked); } }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Show Skip Credits Button");
+                            ToggleSwitch { unit: root.unit; checked: root.tidb-show-credits; toggled => { root.change-tidb-show-credits(self.checked); } }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Show Skip Preview Button");
+                            ToggleSwitch { unit: root.unit; checked: root.tidb-show-preview; toggled => { root.change-tidb-show-preview(self.checked); } }
+                        }
+                    }
+                }
+                if (root.active-category == 2) : SettingsSection {
+                    unit: root.unit;
+                    title: @tr("SETTINGS_NAV_INTEGRATIONS" => "Integrations");
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_TRAKT" => "Trakt Scrobbling");
+                            PillButton {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                label: root.trakt-authenticated
+                                    ? @tr("LOG_OUT" => "Log out")
+                                    : @tr("SETTINGS_TRAKT_AUTHENTICATE" => "Authenticate");
+                                outlined: true;
+                                enabled: root.authenticated;
+                                clicked => { root.toggle-trakt(); }
+                            }
+                        }
+                        if (root.authenticated) : SettingsLink {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SUBSCRIBE_CALENDAR" => "Subscribe to calendar");
+                            clicked => {
+                                root.open-external-url("https://www.strem.io/calendar/" + root.user-id + ".ics");
+                            }
+                        }
+                        IntegrationsManager {
+                            width: 100%;
+                            configured: root.configured-integrations;
+                            status: root.integrations-status;
+                            configure(provider, secret, endpoint, chat-id) => {
+                                root.integration-configure(provider, secret, endpoint, chat-id);
+                            }
+                            disconnect(provider) => { root.integration-disconnect(provider); }
+                        }
+                    }
+                }
+                if (root.active-category == 3) : SettingsSection {
+                    unit: root.unit;
+                    title: @tr("SETTINGS_NAV_PLAYBACK_AND_APP" => "Playback & app");
+                    SettingsSubheader { unit: root.unit; title: @tr("PLAYBACK" => "Playback"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_HWDEC" => "Hardware-accelerated decoding");
+                            description: @tr("Use the GPU for video decoding. A restart may be required.");
+                            ToggleSwitch {
+                                unit: root.unit;
+                                checked: root.hardware-acceleration;
+                                toggled => { root.change-hardware-acceleration(self.checked); }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_PAUSE_MINIMIZED" => "Pause playback when minimized");
+                            ToggleSwitch { unit: root.unit; checked: root.pause-on-minimize; toggled => { root.change-pause-on-minimize(self.checked); } }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_PLAY_IN_BACKGROUND" => "Play in background");
+                            ToggleSwitch { unit: root.unit; checked: root.play-in-background; toggled => { root.change-play-in-background(self.checked); } }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_GROUP_DESKTOP_APP" => "Desktop app"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_QUIT_ON_CLOSE" => "Quit on close");
+                            ToggleSwitch { unit: root.unit; checked: root.quit-on-close; toggled => { root.change-quit-on-close(self.checked); } }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_FULLSCREEN_EXIT" => "Escape key exit full screen");
+                            ToggleSwitch { unit: root.unit; checked: root.esc-exit-fullscreen; toggled => { root.esc-exit-fullscreen = self.checked; } }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_DISCORD" => "Show watching activity on Discord");
+                            description: @tr("Show what you are watching in your Discord profile.");
+                            ToggleSwitch {
+                                unit: root.unit;
+                                checked: root.discord-rpc-enabled;
+                                toggled => { root.change-discord-rpc-enabled(self.checked); }
+                            }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("Application updates") + " · v" + root.application-version;
+                            description: root.update-state == 1
+                                ? @tr("Checking GitHub for updates…")
+                                : (root.update-state == 2
+                                    ? @tr("Version {} is available.", root.update-version)
+                                    : (root.update-state == 3
+                                        ? @tr("You are up to date (v{}).", root.update-version)
+                                        : (root.update-state == 4
+                                            ? @tr("Update check failed. Try again.")
+                                            : @tr("Current version: v{}", root.update-version))));
+                            PillButton {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                label: root.update-action-kind == 1
+                                    ? @tr("Checking…")
+                                    : (root.update-action-kind == 2
+                                        ? @tr("View update")
+                                        : (root.update-action-kind == 3 ? @tr("Check again") : @tr("Check now")));
+                                outlined: true;
+                                enabled: root.update-action-enabled;
+                                clicked => { root.update-action(); }
+                            }
+                        }
+                    }
+                }
+                if (root.active-category == 4) : SettingsSection {
+                    unit: root.unit;
+                    title: @tr("SETTINGS_NAV_STREAMING" => "Streaming");
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_GROUP_STREAMING_SERVER" => "Streaming server"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            label: @tr("Streaming server");
+                            description: @tr("Server used for playback and the MyPlaylist add-on. The local one is built into the app.");
+                            SelectField {
+                                width: 16 * root.unit;
+                                value: root.server-url;
+                                options: root.streaming-server-urls;
+                                open <=> root.streaming-server-open;
+                                selected(val) => { root.select-streaming-server-url(val); }
+                            }
+                        }
+                        for u in root.streaming-server-urls : HorizontalLayout {
+                            height: 3.2 * root.unit;
+                            spacing: root.unit;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: u + (u == root.server-url + "/" || u == root.server-url ? "   (in use)" : "");
+                                color: Theme.text-primary;
+                                opacity: 0.8;
+                                font-size: 0.9 * root.unit;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                ScButton {
+                                    unit: root.unit;
+                                    label: @tr("Use");
+                                    enabled: u != root.server-url + "/" && u != root.server-url;
+                                    clicked => { root.select-streaming-server-url(u); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                ScButton {
+                                    unit: root.unit;
+                                    danger: true;
+                                    label: @tr("Delete");
+                                    enabled: u != root.server-url + "/" && u != root.server-url && u != "http://127.0.0.1:11470/" && u != "http://localhost:11470/";
+                                    clicked => { root.delete-streaming-server-url(u); }
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            label: @tr("Search the network");
+                            description: @tr("Finds the central servers that are on and on the same network as this computer.");
+                            PillButton {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                label: root.server-searching ? @tr("Searching…") : @tr("Search");
+                                outlined: true;
+                                enabled: !root.server-searching;
+                                clicked => { root.search-streaming-servers(); }
+                            }
+                        }
+                        if (root.server-search-status != "") : Text {
+                            text: root.server-search-status;
+                            color: Theme.text-primary;
+                            opacity: 0.6;
+                            font-size: 0.85 * root.unit;
+                            wrap: word-wrap;
+                        }
+                        for s in root.found-servers : HorizontalLayout {
+                            height: 3.2 * root.unit;
+                            spacing: root.unit;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: s.name + "  ·  " + s.url + (s.url == root.server-url + "/" || s.url == root.server-url ? "   (in use)" : "");
+                                color: Theme.text-primary;
+                                opacity: 0.8;
+                                font-size: 0.9 * root.unit;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                ScButton {
+                                    unit: root.unit;
+                                    label: @tr("Use");
+                                    enabled: s.url != root.server-url + "/" && s.url != root.server-url;
+                                    clicked => { root.select-streaming-server-url(s.url); }
+                                }
+                            }
+                        }
+                        SettingsOption {
+                            label: @tr("Transcoding");
+                            description: @tr("Local: this device decodes the original file. Central server: the server converts the video (HLS) with its own GPU. Only applies to a remote server.");
+                            SelectField {
+                                width: 16 * root.unit;
+                                value: root.transcoding-mode;
+                                options: ["Local (this device)", "Central server"];
+                                open <=> root.transcoding-mode-open;
+                                selected(val) => { root.transcoding-mode = val; root.change-transcoding-mode(val); }
+                            }
+                        }
+                        SettingsOption {
+                            label: @tr("Add streaming server");
+                            description: @tr("For example https://192-168-1-10.abc123.stremio.rocks:12470");
+                            HorizontalLayout {
+                                spacing: 0.5 * root.unit;
+                                NativeTextField {
+                                    width: 10.5 * root.unit;
+                                    text <=> root.new-streaming-server-url;
+                                    placeholder-text: "https://…:12470";
+                                    accepted => { root.select-streaming-server-url(root.new-streaming-server-url); }
+                                }
+                                PillButton {
+                                    width: 5 * root.unit;
+                                    label: @tr("Save");
+                                    clicked => { root.select-streaming-server-url(root.new-streaming-server-url); }
+                                }
+                            }
+                        }
+                    }
+                    Text { height: 3 * root.unit; text: @tr("Cache size, torrent network, trackers and transcoding of the server are in Server Config → Server settings."); color: Theme.text-primary; opacity: 0.6; font-size: 0.85 * root.unit; vertical-alignment: center; wrap: word-wrap; }
+                }
+                if (root.active-category == 5) : SettingsSection {
+                    unit: root.unit;
+                    title: @tr("USER_PROFILES_MANAGE_PROFILES" => "Manage profiles");
+                    init => { root.account-profiles-refresh(); }
+                    Text {
+                        text: @tr("USER_PROFILES_SCOPE" => "Applies to this account on every device");
+                        color: Theme.text-primary; opacity: 0.55; font-size: 0.85 * root.unit;
+                    }
+                    if (root.account-profiles-status != "") : Text {
+                        text: root.account-profiles-status;
+                        color: Theme.accent; font-size: 0.9 * root.unit; wrap: word-wrap;
+                    }
+                    Rectangle { height: root.unit; }
+                    HorizontalLayout {
+                        spacing: root.unit;
+                        alignment: start;
+                        for p in root.account-profiles : Rectangle {
+                            width: 7 * root.unit;
+                            height: 8.5 * root.unit;
+                            border-radius: root.unit;
+                            background: p.id == root.account-selected-id ? Theme.overlay : (ta.has-hover ? Theme.overlay.with-alpha(0.5) : transparent);
+                            ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.account-selected-id = p.id;
+                                    root.account-form-name = p.name;
+                                    root.account-form-avatar = p.avatar;
+                                    root.account-form-pin = "";
+                                }
+                            }
+                            VerticalLayout {
+                                padding: 0.6 * root.unit;
+                                spacing: 0.3 * root.unit;
+                                alignment: center;
+                                HorizontalLayout { alignment: center;
+                                    ProfileAvatar { unit: root.unit; width: 4.2 * root.unit; height: 4.2 * root.unit; source: p.image; has-image: p.has-image; name: p.name; ring: p.current; }
+                                }
+                                Text { text: p.name; color: Theme.text-primary; font-size: 0.9 * root.unit; font-weight: 600; horizontal-alignment: center; overflow: elide; }
+                                Text { text: p.is-master ? @tr("USER_PROFILES_ADMIN" => "Admin") : (p.current ? @tr("USER_PROFILES_ACTIVE" => "Active") : ""); color: Theme.text-primary; opacity: 0.55; font-size: 0.75 * root.unit; horizontal-alignment: center; }
+                            }
+                        }
+                        if (root.account-can-manage) : Rectangle {
+                            width: 7 * root.unit;
+                            height: 8.5 * root.unit;
+                            border-radius: root.unit;
+                            background: root.account-selected-id == "new" ? Theme.overlay : (add-ta.has-hover ? Theme.overlay.with-alpha(0.5) : transparent);
+                            add-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.account-selected-id = "new";
+                                    root.account-form-name = "";
+                                    root.account-form-avatar = 0;
+                                    root.account-form-pin = "";
+                                }
+                            }
+                            VerticalLayout {
+                                padding: 0.6 * root.unit;
+                                spacing: 0.3 * root.unit;
+                                alignment: center;
+                                HorizontalLayout { alignment: center;
+                                    Rectangle {
+                                        width: 4.2 * root.unit; height: 4.2 * root.unit; border-radius: self.width / 2; background: Theme.overlay;
+                                        Text { text: "+"; color: Theme.text-primary; font-size: 2 * root.unit; horizontal-alignment: center; vertical-alignment: center; }
+                                    }
+                                }
+                                Text { text: @tr("USER_PROFILES_ADD_PROFILE" => "Add profile"); color: Theme.text-primary; font-size: 0.9 * root.unit; font-weight: 600; horizontal-alignment: center; }
+                            }
+                        }
+                    }
+
+                    if (root.account-selected-id != "") : VerticalLayout {
+                        SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_GROUP_NAME_AVATAR" => "Name and avatar"); }
+                        SettingsCard {
+                            unit: root.unit;
+                            HorizontalLayout {
+                                padding-top: root.unit;
+                                spacing: 1.2 * root.unit;
+                                ProfileAvatar {
+                                    unit: root.unit; width: 5 * root.unit; height: 5 * root.unit; ring: true; name: root.account-form-name;
+                                    has-image: root.account-form-avatar >= 0 && root.account-form-avatar < root.account-avatar-images.length;
+                                    source: root.account-form-avatar >= 0 && root.account-form-avatar < root.account-avatar-images.length ? root.account-avatar-images[root.account-form-avatar] : @image-url("");
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 0.4 * root.unit;
+                                    Text { text: @tr("USER_PROFILES_PROFILE_NAME" => "Profile name"); color: Theme.text-primary; opacity: 0.6; font-size: 0.8 * root.unit; }
+                                    NativeTextField { unit: root.unit; text <=> root.account-form-name; placeholder-text: @tr("USER_PROFILES_PROFILE_NAME" => "Profile name"); }
+                                }
+                            }
+                            Text { height: 2.6 * root.unit; text: @tr("USER_PROFILES_SELECT_AVATAR" => "Select profile avatar"); color: Theme.text-primary; opacity: 0.6; font-size: 0.85 * root.unit; vertical-alignment: center; }
+                            HorizontalLayout {
+                                spacing: 0.5 * root.unit;
+                                alignment: start;
+                                for img[i] in root.account-avatar-images : Rectangle {
+                                    width: 3.2 * root.unit; height: 3.2 * root.unit; border-radius: self.width / 2;
+                                    border-width: root.account-form-avatar == i ? 2px : 0px; border-color: #e8c66a;
+                                    clip: true;
+                                    Image { width: parent.width; height: parent.height; source: img; image-fit: cover; }
+                                    TouchArea { mouse-cursor: pointer; clicked => { root.account-form-avatar = i; } }
+                                }
+                            }
+                            Rectangle { height: 0.6 * root.unit; }
+                        }
+                        SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_GROUP_SECURITY" => "Security"); }
+                        SettingsCard {
+                            unit: root.unit;
+                            SettingsOption {
+                                unit: root.unit;
+                                label: @tr("PASSWORD_PIN" => "PIN");
+                                description: @tr("USER_PROFILES_PIN_DESC" => "Lock the profile with 4-digit code");
+                                NativeTextField { width: 16 * root.unit; unit: root.unit; text <=> root.account-form-pin; placeholder-text: @tr("USER_PROFILES_SET_PIN" => "Set a PIN"); }
+                            }
+                        }
+                        Rectangle { height: root.unit; }
+                        HorizontalLayout {
+                            spacing: root.unit;
+                            alignment: start;
+                            if (root.account-can-manage) : PillButton {
+                                width: 10 * root.unit; unit: root.unit;
+                                label: root.account-selected-id == "new" ? @tr("USER_PROFILES_CREATE" => "Create profile") : @tr("Save");
+                                clicked => { root.account-profile-save(root.account-selected-id == "new" ? "" : root.account-selected-id, root.account-form-name, root.account-form-avatar, root.account-form-pin); }
+                            }
+                            if (root.account-selected-id != "new") : PillButton {
+                                width: 12 * root.unit; unit: root.unit; outlined: true;
+                                label: @tr("USER_PROFILES_SWITCH_PROFILE" => "Switch to this profile");
+                                clicked => { root.account-profile-switch(root.account-selected-id, root.account-form-pin); }
+                            }
+                            if (root.account-can-manage && root.account-selected-id != "new") : PillButton {
+                                width: 9 * root.unit; unit: root.unit; outlined: true;
+                                label: @tr("USER_PROFILES_DELETE_PROFILE" => "Delete profile");
+                                clicked => { root.account-profile-delete(root.account-selected-id); }
+                            }
+                        }
+                    }
+                }
+                if (root.active-category == 6) : SettingsSection {
+                    unit: root.unit;
+                    title: @tr("ACCOUNT" => "Account");
+                    SettingsCard {
+                        unit: root.unit;
+                        Rectangle {
+                            height: 7 * root.unit;
+                            background: transparent;
+
+                            HorizontalLayout {
+                                spacing: 1.5 * root.unit;
+                                alignment: start;
+
+                                Rectangle {
+                                    width: 5 * root.unit;
+                                    height: 5 * root.unit;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: self.width / 2;
+                                    background: Theme.overlay;
+                                    clip: true;
+
+                                    Image {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        source: root.authenticated
+                                            ? (root.has-avatar ? root.user-avatar : root.default-avatar)
+                                            : root.anonymous-avatar;
+                                        image-fit: cover;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 0.35 * root.unit;
+
+                                    Text {
+                                        text: root.authenticated
+                                            ? root.user-email
+                                            : @tr("ANONYMOUS_USER" => "Anonymous user");
+                                        color: Theme.text-primary;
+                                        font-size: 1.05 * root.unit;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+                                    SettingsLink {
+                                        unit: root.unit;
+                                        label: root.authenticated
+                                            ? @tr("LOG_OUT" => "Log out")
+                                            : @tr("LOG_IN_SIGN_UP" => "Log in / Sign up");
+                                        clicked => {
+                                            if (root.authenticated) {
+                                                root.logout();
+                                            } else {
+                                                root.open-external-url("https://web.stremio.com/#/intro");
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_GROUP_PLAN_SECURITY" => "Plan & security"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        if (root.authenticated) : SettingsLink {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_CHANGE_PASSWORD" => "Change password");
+                            clicked => {
+                                root.open-external-url("https://www.strem.io/reset-password/" + root.user-email);
+                            }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_GROUP_YOUR_DATA" => "Your data"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_DATA_EXPORT" => "Export user data");
+                            description: root.export-state == 1
+                                ? @tr("Sign in to export your data.")
+                                : (root.export-state == 2
+                                    ? @tr("Preparing export…")
+                                    : (root.export-state == 3
+                                        ? @tr("Export opened in your browser.")
+                                        : (root.export-state == 4
+                                            ? @tr("Export ready: {}", root.export-detail)
+                                            : (root.export-state == 5
+                                                ? @tr("Export failed: {}", root.export-detail)
+                                                : @tr("Download a backup of your library and settings.")))));
+                            PillButton {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                label: root.export-loading ? @tr("Preparing…") : @tr("Export");
+                                outlined: true;
+                                enabled: !root.export-loading;
+                                clicked => { root.export-data(); }
+                            }
+                        }
+                        SettingsLink {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_REQ_EXPORT" => "Request data export");
+                            clicked => { root.export-data(); }
+                        }
+                        SettingsOption {
+                            unit: root.unit;
+                            label: @tr("STREMIO_TV_SEARCH_HISTORY_CLEAR" => "Clear Search History");
+                            description: @tr("Delete all recent search queries stored locally.");
+                            PillButton {
+                                width: 16 * root.unit;
+                                unit: root.unit;
+                                label: @tr("CLEAR_HISTORY" => "Clear history");
+                                outlined: true;
+                                clicked => { root.clear-search-history(); }
+                            }
+                        }
+                        OperationsManager {
+                            width: 100%;
+                            height: 640px;
+                            backup-path <=> root.operations-backup-path;
+                            diagnostic-path <=> root.operations-diagnostic-path;
+                            region <=> root.operations-region;
+                            bandwidth-mbps <=> root.operations-bandwidth-mbps;
+                            layout-preset <=> root.operations-layout-preset;
+                            status: root.operations-status;
+                            restore-ready: root.operations-restore-ready;
+                            create-backup(path, secrets, passphrase) => { root.operations-create-backup(path, secrets, passphrase); }
+                            preview-restore(path, passphrase) => { root.operations-preview-restore(path, passphrase); }
+                            apply-restore(path, passphrase) => { root.operations-apply-restore(path, passphrase); }
+                            create-diagnostics(path) => { root.operations-create-diagnostics(path); }
+                            run-speed-test(endpoint) => { root.operations-run-speed-test(endpoint); }
+                            save-network(region, bandwidth) => { root.operations-save-network(region, bandwidth); }
+                            apply-layout(preset) => { root.operations-apply-layout(preset); }
+                            import-theme(path) => { root.operations-import-theme(path); }
+                            export-theme(path) => { root.operations-export-theme(path); }
+                            import-player-layout(path) => { root.operations-import-player-layout(path); }
+                            export-player-layout(path) => { root.operations-export-player-layout(path); }
+                            reset-customization => { root.operations-reset-customization(); }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_ACCOUNT_DELETION" => "Account deletion"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsLink {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_ACC_DELETE" => "Request account deletion");
+                            clicked => { root.open-external-url("https://stremio.zendesk.com/hc/en-us/articles/360021428911-How-to-delete-my-account"); }
+                        }
+                    }
+                }
+                if (root.active-category == 7) : SettingsSection {
+                    unit: root.unit;
+                    title: @tr("SETTINGS_NAV_SHORTCUTS" => "Shortcuts");
+                    SettingsCard {
+                        unit: root.unit;
+                        if (root.hotkey-items.length > 0) : HotkeyEditor {
+                            width: 100%;
+                            height: 480px;
+                            items: root.hotkey-items;
+                            conflict: root.hotkey-conflict;
+                            rebind(id, binding) => { root.hotkey-rebind(id, binding); }
+                            reset => { root.hotkey-reset(); }
+                        }
+                        if (root.hotkey-items.length == 0) : VerticalLayout {
+                            spacing: 0.5 * root.unit;
+
+                            // ── Navigation group ──
+                            Text {
+                                text: @tr("Navigation");
+                                color: Theme.text-primary;
+                                opacity: 0.6;
+                                font-size: root.unit;
+                            }
+                            for shortcut in [
+                                { label: @tr("SETTINGS_SHORTCUT_NAVIGATE_MENUS" => "Navigate Between Menus"), value: "1 – 6" },
+                                { label: @tr("SETTINGS_SHORTCUT_GO_TO_SEARCH" => "Go to Search"), value: "0" },
+                                { label: @tr("SETTINGS_SHORTCUT_NAVIGATE_HISTORY" => "Navigate History"), value: "Backspace" },
+                                { label: @tr("SETTINGS_SHORTCUT_FULLSCREEN" => "Toggle Fullscreen"), value: "F" },
+                                { label: @tr("SETTINGS_SHORTCUT_SHORTCUTS" => "Show Shortcuts"), value: "Ctrl + /" },
+                                { label: @tr("GAMEPAD_ACTION_GUIDE" => "Gamepad Guide"), value: "Ctrl + G" },
+                            ] : Rectangle {
+                                height: 3.5 * root.unit;
+                                background: transparent;
+
+                                HorizontalLayout {
+                                    spacing: root.unit;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: shortcut.label;
+                                        color: Theme.text-primary;
+                                        font-size: root.unit;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    // Keycap badge
+                                    Rectangle {
+                                        height: 2.5 * root.unit;
+                                        min-width: 2.5 * root.unit;
+                                        background: Theme.overlay-color;
+                                        border-radius: 0.25 * root.unit;
+                                        drop-shadow-blur: 0px;
+                                        drop-shadow-offset-y: 3px;
+                                        drop-shadow-color: Theme.card-border;
+                                        HorizontalLayout {
+                                            padding-left: root.unit;
+                                            padding-right: root.unit;
+                                            alignment: center;
+                                            Text {
+                                                text: shortcut.value;
+                                                color: Theme.text-primary;
+                                                font-size: root.unit;
+                                                font-weight: 500;
+                                                vertical-alignment: center;
+                                                horizontal-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Spacer between groups
+                            Rectangle { height: 1.5 * root.unit; background: transparent; }
+
+                            // ── Player group ──
+                            Text {
+                                text: @tr("Player");
+                                color: Theme.text-primary;
+                                opacity: 0.6;
+                                font-size: root.unit;
+                            }
+                            for shortcut in [
+                                { label: @tr("SETTINGS_SHORTCUT_PLAY_PAUSE" => "Play / Pause"), value: "Space" },
+                                { label: @tr("SETTINGS_SHORTCUT_SEEK_FORWARD" => "Seek Forward"), value: "→" },
+                                { label: @tr("SETTINGS_SHORTCUT_SEEK_BACKWARD" => "Seek Backward"), value: "←" },
+                                { label: @tr("SETTINGS_SHORTCUT_VOLUME" => "Adjust Volume"), value: "↑  ↓" },
+                                { label: @tr("SETTINGS_SHORTCUT_MUTE" => "Toggle Mute"), value: "M" },
+                                { label: @tr("SETTINGS_SHORTCUT_SUBTITLES_SIZE" => "Adjust Subtitles Size"), value: "−  =" },
+                                { label: @tr("SETTINGS_SHORTCUT_SUBTITLES_DELAY" => "Adjust Subtitles Delay"), value: "G  H" },
+                                { label: @tr("SETTINGS_SHORTCUT_PLAYBACK_SPEED" => "Adjust Playback Speed"), value: "[  ]" },
+                                { label: @tr("SETTINGS_SHORTCUT_PLAY_NEXT" => "Play Next"), value: "Shift + N" },
+                                { label: @tr("SETTINGS_SHORTCUT_EXIT_BACK" => "Exit Fullscreen / Go Back"), value: "Esc" },
+                            ] : Rectangle {
+                                height: 3.5 * root.unit;
+                                background: transparent;
+
+                                HorizontalLayout {
+                                    spacing: root.unit;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: shortcut.label;
+                                        color: Theme.text-primary;
+                                        font-size: root.unit;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    Rectangle {
+                                        height: 2.5 * root.unit;
+                                        min-width: 2.5 * root.unit;
+                                        background: Theme.overlay-color;
+                                        border-radius: 0.25 * root.unit;
+                                        drop-shadow-blur: 0px;
+                                        drop-shadow-offset-y: 3px;
+                                        drop-shadow-color: Theme.card-border;
+                                        HorizontalLayout {
+                                            padding-left: root.unit;
+                                            padding-right: root.unit;
+                                            alignment: center;
+                                            Text {
+                                                text: shortcut.value;
+                                                color: Theme.text-primary;
+                                                font-size: root.unit;
+                                                font-weight: 500;
+                                                vertical-alignment: center;
+                                                horizontal-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Spacer between groups
+                            Rectangle { height: 1.5 * root.unit; background: transparent; }
+
+                            // ── Player Menus group ──
+                            Text {
+                                text: @tr("Player Menus");
+                                color: Theme.text-primary;
+                                opacity: 0.6;
+                                font-size: root.unit;
+                            }
+                            for shortcut in [
+                                { label: @tr("SETTINGS_SHORTCUT_TOGGLE_SUBTITLES" => "Toggle Subtitles"), value: "C" },
+                                { label: @tr("SETTINGS_SHORTCUT_MENU_SUBTITLES" => "Toggle Subtitles Menu"), value: "S" },
+                                { label: @tr("SETTINGS_SHORTCUT_MENU_AUDIO" => "Toggle Audio Menu"), value: "A" },
+                                { label: @tr("SETTINGS_SHORTCUT_MENU_INFO" => "Toggle Info Menu"), value: "I" },
+                                { label: @tr("SETTINGS_SHORTCUT_MENU_PLAYBACK_SPEED" => "Toggle Playback Speed Menu"), value: "R" },
+                                { label: @tr("SETTINGS_SHORTCUT_MENU_STATISTICS" => "Toggle Statistics Menu"), value: "D" },
+                            ] : Rectangle {
+                                height: 3.5 * root.unit;
+                                background: transparent;
+
+                                HorizontalLayout {
+                                    spacing: root.unit;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: shortcut.label;
+                                        color: Theme.text-primary;
+                                        font-size: root.unit;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    Rectangle {
+                                        height: 2.5 * root.unit;
+                                        min-width: 2.5 * root.unit;
+                                        background: Theme.overlay-color;
+                                        border-radius: 0.25 * root.unit;
+                                        drop-shadow-blur: 0px;
+                                        drop-shadow-offset-y: 3px;
+                                        drop-shadow-color: Theme.card-border;
+                                        HorizontalLayout {
+                                            padding-left: root.unit;
+                                            padding-right: root.unit;
+                                            alignment: center;
+                                            Text {
+                                                text: shortcut.value;
+                                                color: Theme.text-primary;
+                                                font-size: root.unit;
+                                                font-weight: 500;
+                                                vertical-alignment: center;
+                                                horizontal-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (root.active-category == 8) : SettingsSection {
+                    unit: root.unit;
+                    title: @tr("SETTINGS_NAV_HELP_AND_ABOUT" => "Help & about");
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_GROUP_HELP" => "Help"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsLink {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SUPPORT" => "Contact support");
+                            clicked => { root.open-external-url("https://stremio.zendesk.com/hc/en-us"); }
+                        }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("ABOUT_STREMIO" => "About Stremio Native"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsValue { unit: root.unit; label: "Stremio Native"; value: "by KriKas"; }
+                        if (root.application-version != "") : SettingsValue { unit: root.unit; label: @tr("SETTINGS_APP_VERSION" => "App Version"); value: root.application-version; }
+                        if (root.build-version != "") : SettingsValue { unit: root.unit; label: @tr("SETTINGS_BUILD_VERSION" => "Build Version"); value: root.build-version; }
+                        if (root.server-version != "") : SettingsValue { unit: root.unit; label: @tr("SETTINGS_SERVER_VERSION" => "Server Version"); value: root.server-version; }
+                        if (root.shell-version != "") : SettingsValue { unit: root.unit; label: @tr("SETTINGS_SHELL_VERSION" => "Shell Version"); value: root.shell-version; }
+                    }
+                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_GROUP_LEGAL_SOURCE" => "Legal and source"); }
+                    SettingsCard {
+                        unit: root.unit;
+                        SettingsLink {
+                            unit: root.unit;
+                            label: @tr("TERMS_OF_SERVICE" => "Terms of Service");
+                            clicked => { root.open-external-url("https://www.stremio.com/tos"); }
+                        }
+                        SettingsLink {
+                            unit: root.unit;
+                            label: @tr("PRIVACY_POLICY" => "Privacy Policy");
+                            clicked => { root.open-external-url("https://www.stremio.com/privacy"); }
+                        }
+                        SettingsLink {
+                            unit: root.unit;
+                            label: @tr("SETTINGS_SOURCE_CODE" => "Source code");
+                            clicked => { root.open-external-url("https://github.com/stremio/stremio-native"); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    ModalDialog {
+        width: 100%;
+        height: 100%;
+        z: 2000;
+        unit: root.unit;
+        open: root.color-dialog-open;
+        background: transparent;
+        title: @tr("Choose color");
+        dialog-width: 32 * root.unit;
+        dialog-height: 34 * root.unit;
+        actions: [
+            { id: "cancel", label: @tr("BUTTON_CANCEL" => "Cancel"), icon: @image-url("../assets/images/icons/close.svg"), has-icon: false, enabled: true, primary: false },
+            { id: "save", label: @tr("Save"), icon: @image-url("../assets/images/icons/checkmark.svg"), has-icon: false, enabled: true, primary: true },
+        ];
+        close-requested => { root.color-dialog-open = false; }
+        action-triggered(action) => {
+            if (action == "save") {
+                if (root.color-dialog-kind == 1) {
+                    root.subtitles-text-color = root.color-dialog-value;
+                    root.change-subtitles-text-color(root.color-dialog-value);
+                } else if (root.color-dialog-kind == 2) {
+                    root.subtitles-background-color = root.color-dialog-value;
+                    root.change-subtitles-background-color(root.color-dialog-value);
+                } else if (root.color-dialog-kind == 3) {
+                    root.subtitles-outline-color = root.color-dialog-value;
+                    root.change-subtitles-outline-color(root.color-dialog-value);
+                }
+            }
+            root.color-dialog-open = false;
+        }
+
+        ColorPicker {
+            unit: root.unit;
+            // Subtitle colours are single colours; a gradient tab here would
+            // offer something the player can't render.
+            allow-gradient: false;
+            value: root.color-dialog-value;
+            input(value) => { root.color-dialog-value = value; }
+        }
+    }
+    if (root.sc-sub-confirm-hash != "") : Rectangle {
+        width: 100%;
+        height: 100%;
+        z: 2100;
+        background: #000000b0;
+        TouchArea { }
+        Rectangle {
+            width: 34 * root.unit;
+            height: subcol.preferred-height;
+            background: Theme.overlay;
+            border-radius: 1.2 * root.unit;
+            subcol := VerticalLayout {
+                padding: 1.8 * root.unit;
+                spacing: root.unit;
+                Text { text: @tr("Delete this subtitle?"); color: Theme.text-primary; font-size: 1.3 * root.unit; font-weight: 600; }
+                Text { text: root.sc-sub-confirm-name; color: Theme.text-primary; font-size: root.unit; font-weight: 600; wrap: word-wrap; }
+                Text { text: @tr("It is removed from the server for every account. The film stays in the cache."); color: Theme.text-primary; opacity: 0.7; font-size: 0.9 * root.unit; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: root.unit;
+                    ScButton { unit: root.unit; label: @tr("Cancel"); clicked => { root.sc-sub-confirm-hash = ""; } }
+                    ScButton { unit: root.unit; danger: true; label: @tr("Delete"); clicked => { root.sc-action("del-sub", root.sc-sub-confirm-hash + "|" + root.sc-sub-confirm-key); root.sc-sub-confirm-hash = ""; } }
+                }
+            }
+        }
+    }
+    if (root.sc-confirm-hash != "") : Rectangle {
+        width: 100%;
+        height: 100%;
+        z: 2100;
+        background: #000000b0;
+        TouchArea { }
+        Rectangle {
+            width: 34 * root.unit;
+            height: col.preferred-height;
+            background: Theme.overlay;
+            border-radius: 1.2 * root.unit;
+            col := VerticalLayout {
+                padding: 1.8 * root.unit;
+                spacing: root.unit;
+                Text { text: @tr("Delete from the cache?"); color: Theme.text-primary; font-size: 1.3 * root.unit; font-weight: 600; }
+                Text { text: root.sc-confirm-title; color: Theme.text-primary; font-size: root.unit; font-weight: 600; wrap: word-wrap; }
+                Text { text: @tr("The torrent, its files and the subtitles saved with it are removed from the server. The film leaves MyPlaylist for every account. The watch position stays in each account. This cannot be undone."); color: Theme.text-primary; opacity: 0.7; font-size: 0.9 * root.unit; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: root.unit;
+                    ScButton { unit: root.unit; label: @tr("Cancel"); clicked => { root.sc-confirm-hash = ""; } }
+                    ScButton { unit: root.unit; danger: true; label: @tr("Delete"); clicked => { root.sc-action("delete", root.sc-confirm-hash); root.sc-confirm-hash = ""; } }
+                }
+            }
+        }
+    }
+}
