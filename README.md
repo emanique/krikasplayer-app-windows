@@ -19,7 +19,7 @@
 
 **A native Stremio client for Windows**, written in Rust with Slint and libmpv, with its own streaming server inside.
 
-> **🇵🇹 Português:** app Windows nativa para o Stremio, com servidor próprio incluído. Também funciona com o servidor central na rede de casa. Descarregue o instalador, abra a app e inicie sessão; em Settings → Streaming pode procurar o servidor central na rede.
+> **🇵🇹 Português:** app Windows nativa para o Stremio, com servidor próprio incluído. Também funciona com o servidor central na rede de casa. Descarregue o instalador, abra a app e inicie sessão; em Settings → Streaming pode procurar o servidor central na rede, e os addons dele (MyPlaylist, Central Subtitle e IPTV) instalam-se sozinhos.
 
 ## ✨ Features
 
@@ -30,10 +30,35 @@
 | ⏭️ **Skip segments** | Intros, recaps and credits, with TheIntroDB |
 | 🎞️ **MyPlaylist** | The films kept by the chosen server, as a catalogue in every account and profile |
 | ▶️ **Continue Watching** | Opens the source the server already has, also for a film started on another device (central server 1.0.8 or newer) |
-| 👥 **Profiles** | Those of the account, with their own add-ons |
+| 📡 **Live TV** | The IPTV channels of the central server, with their guide |
+| 👥 **Profiles** | Those of the account; sub-profiles get the add-ons of the main one and keep their own |
 | ⬇️ **Downloads** | A download manager and a library of local files |
 | 🔌 **Integrations** | Trakt, Discord, debrid services and more; the keys stay in Windows Credential Manager |
 | 🎨 **Themes** | The same list as in the web player, and a Theme Studio to make your own |
+
+## 🧰 Add-ons that come with the server
+
+The central server brings its own Stremio add-ons. The apps and the web player ask it which ones it has and install them by themselves: there is no address to copy. They sit beside the add-ons of your account, which stay as they are.
+
+| Add-on | What it gives you | Where it shows up |
+| --- | --- | --- |
+| 🎞️ **MyPlaylist** | The films and series the server already has, ready to play without looking for a source again | A catalogue in Home and Discover |
+| 💬 **Central Subtitle** | Portuguese subtitles made from English films: live while you watch, or for the whole film. Also the subtitles you upload | The subtitle menu of the player |
+| 📡 **IPTV** | The live channels of your own lists, with their programme guide | Discover, with one entry for each list and its groups as a filter |
+
+<details>
+<summary><b>📡 More about IPTV</b> (central server 1.0.9 or newer)</summary>
+
+- **Your lists:** an M3U link, an M3U file or an Xtream account. The guide comes with the list, or from an XMLTV address of your choice.
+- **Your order:** hide groups or channels, rename them and put the favourites first.
+- **Private:** the address and the account stay on the server. The players only ever talk to it.
+- **One connection for each channel:** several people on the same channel count as one for the provider, and the connection closes soon after the last one leaves.
+- **Original quality:** the channel is only converted when the player cannot show it as it comes.
+- **Where to set it up:** in the web player, **Settings → Server Config → IPTV**. After that you can watch in all the apps, from Windows 1.1.4 and Android 1.3.5 on.
+
+No channels or lists are included: a new installation starts empty.
+
+</details>
 
 ## 🧩 The Stremio Native ecosystem
 
@@ -48,7 +73,7 @@ flowchart TB
         tv["🩷 Android TV App"]
         web["🌐 Any browser"]
     end
-    central["🟣 Central Server<br/>films, web player, subtitles, conversion"]
+    central["🟣 Central Server<br/>films, live TV, subtitles,<br/>web player, conversion"]
     local["🟠 Local Server<br/>shared streaming engine"]
 
     win & phone & tv -->|"home network"| central
@@ -82,7 +107,10 @@ Solid lines are used while you watch; dotted lines are code shared when each pro
 | Finds the central server on the network | ✅ | ✅ | ✅ | comes from it |
 | MyPlaylist: the films the server keeps, in every account | ✅ | ✅ | ✅ | ✅ |
 | Continue Watching uses the source the server already has | ✅ | ✅ | ✅ | ✅ |
+| Live TV with programme guide (IPTV) | ✅ | ✅ | ✅ | ✅ |
+| Installs the add-ons of the server by itself | ✅ | ✅ | ✅ | ✅ |
 | Server Config: dashboard, cache and settings | ✅ | ✅ | ✅ | ✅ |
+| Server Config: IPTV lists | | | | ✅ |
 | Live Portuguese subtitles, made by the central server | ✅ | ✅ | ✅ | ✅ |
 | Video converted by the central server when needed | ✅ | ✅ | ✅ | ✅ |
 | Updates | by itself | by itself | by itself | with the server |
