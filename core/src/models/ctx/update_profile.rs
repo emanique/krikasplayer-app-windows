@@ -255,25 +255,32 @@ pub fn update_profile<E: Env + 'static>(
             Effects::one(push_profile_to_storage::<E>(profile)).unchanged()
         }
         Msg::Internal(Internal::StreamingServerAddonResult(transport_url, Ok(manifest))) => {
+            // The one of this server changes in place when the server offers something else, as the
+            // groups of the IPTV list.
+            let place = profile
+                .addons
+                .iter()
+                .position(|addon| addon.transport_url == *transport_url);
             if is_this_device(transport_url)
-                || profile
-                    .addons
-                    .iter()
-                    .any(|addon| addon.transport_url == *transport_url)
+                || place.is_some_and(|place| profile.addons[place].manifest == *manifest)
                 || profile.addons_locked
             {
                 return Effects::none().unchanged();
             }
-            // The same add-on from the server used before is replaced by this server's.
-            profile
-                .addons
-                .retain(|addon| addon.manifest.id != manifest.id);
             let addon = Descriptor {
                 manifest: manifest.to_owned(),
                 transport_url: transport_url.to_owned(),
                 flags: Default::default(),
             };
-            profile.addons.push(addon);
+            if let Some(place) = place {
+                profile.addons[place] = addon;
+            } else {
+                // The same add-on from the server used before is replaced by this server's.
+                profile
+                    .addons
+                    .retain(|addon| addon.manifest.id != manifest.id);
+                profile.addons.push(addon);
+            }
             let push_to_api_effects = match profile.auth_key() {
                 Some(auth_key) => {
                     let server_addons = profile
@@ -468,7 +475,7 @@ pub fn update_profile<E: Env + 'static>(
     }
 }
 
-/// Add-on that a streaming server provides: MyPlaylist and Central Subtitle.
+/// Add-on that a streaming server provides: MyPlaylist, Central Subtitle and IPTV.
 fn is_server_addon(addon: &Descriptor) -> bool {
     SERVER_ADDON_MANIFEST_PATHS.iter().any(|path| {
         addon

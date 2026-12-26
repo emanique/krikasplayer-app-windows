@@ -253,7 +253,7 @@ async fn give_master_addons(master_key: &str, profile_key: &str) {
 fn merge_addons(master: &[Value], own: &[Value]) -> Vec<Value> {
     let from_server = |addon: &Value| {
         addon["transportUrl"].as_str().is_some_and(|url| {
-            ["/myplaylist/manifest.json", "/central-subtitles/manifest.json"].iter().any(|path| url.ends_with(path))
+            ["/myplaylist/manifest.json", "/central-subtitles/manifest.json", "/iptv/manifest.json"].iter().any(|path| url.ends_with(path))
         })
     };
     let same = |a: &Value, b: &Value| {
