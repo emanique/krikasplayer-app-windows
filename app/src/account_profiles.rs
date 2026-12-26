@@ -252,9 +252,10 @@ async fn give_master_addons(master_key: &str, profile_key: &str) {
 /// from a central server stay the ones of the server the profile uses.
 fn merge_addons(master: &[Value], own: &[Value]) -> Vec<Value> {
     let from_server = |addon: &Value| {
-        addon["transportUrl"].as_str().is_some_and(|url| {
-            ["/myplaylist/manifest.json", "/central-subtitles/manifest.json", "/iptv/manifest.json"].iter().any(|path| url.ends_with(path))
-        })
+        addon["transportUrl"]
+            .as_str()
+            .and_then(|url| url::Url::parse(url).ok())
+            .is_some_and(|url| stremio_core::models::streaming_server::is_server_addon_url(&url))
     };
     let same = |a: &Value, b: &Value| {
         a["transportUrl"] == b["transportUrl"]

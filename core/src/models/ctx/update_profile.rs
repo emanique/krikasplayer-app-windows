@@ -5,7 +5,7 @@ use futures::{future, FutureExt, TryFutureExt};
 
 use crate::constants::{OFFICIAL_ADDONS, PROFILE_STORAGE_KEY};
 use crate::models::ctx::{CtxError, CtxStatus, OtherError};
-use crate::models::streaming_server::{is_this_device, SERVER_ADDON_MANIFEST_PATHS};
+use crate::models::streaming_server::{is_server_addon_url, is_this_device};
 use crate::runtime::msg::{Action, ActionCtx, CtxAuthResponse, Event, Internal, Msg};
 use crate::runtime::{Effect, EffectFuture, Effects, Env, EnvFutureExt};
 use crate::types::addon::Descriptor;
@@ -475,14 +475,9 @@ pub fn update_profile<E: Env + 'static>(
     }
 }
 
-/// Add-on that a streaming server provides: MyPlaylist, Central Subtitle and IPTV.
+/// Add-on that a streaming server provides.
 fn is_server_addon(addon: &Descriptor) -> bool {
-    SERVER_ADDON_MANIFEST_PATHS.iter().any(|path| {
-        addon
-            .transport_url
-            .path()
-            .ends_with(&format!("/{}", path.join("/")))
-    })
+    is_server_addon_url(&addon.transport_url)
 }
 
 /// The account's add-ons as this device uses them: the ones of the central server are left out
@@ -505,9 +500,9 @@ fn push_addons_to_api<E: Env + 'static>(profile: &Profile, auth_key: &AuthKey) -
         .filter(|addon| !(is_server_addon(addon) && is_this_device(&addon.transport_url)))
         .cloned()
         .collect::<Vec<_>>();
-    let server_addons = addons.iter().filter(|addon| is_server_addon(addon)).count();
+    // Which ones a server has only that server knows, so the account is asked for the rest.
     let is_missing_server_addons = is_this_device(&profile.settings.streaming_server_url)
-        || (1..SERVER_ADDON_MANIFEST_PATHS.len()).contains(&server_addons);
+        || addons.iter().any(is_server_addon);
     let transport_urls = addons
         .iter()
         .map(|addon| &addon.transport_url)

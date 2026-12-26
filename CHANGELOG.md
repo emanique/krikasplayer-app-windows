@@ -2,6 +2,10 @@
 
 This file records notable changes to Stremio Native relative to the initial source snapshot.
 
+## 1.1.4 - 2026-12-26
+
+- The IPTV add-on of the central server installs by itself, as MyPlaylist and Central Subtitle do. The app now asks the server which add-ons it has, so that the ones made later need no new version of the app.
+
 ## 1.1.3 - 2026-12-25
 
 - The Statistics panel shows the info hash, and is no longer empty for a film that is already complete on the server.
