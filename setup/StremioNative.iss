@@ -10,7 +10,7 @@
   #define ArtifactsDir "..\artifacts"
 #endif
 
-#define AppName "Stremio Native"
+#define AppName "KriKas Player"
 #define AppExeName "stremio-native.exe"
 
 [Setup]
@@ -19,7 +19,7 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=KriKas
 DefaultDirName={localappdata}\Programs\stremio-native
-DefaultGroupName=Stremio Native
+DefaultGroupName=KriKas Player
 UsePreviousGroup=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -32,7 +32,7 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 OutputDir={#ArtifactsDir}
-OutputBaseFilename=StremioNativeSetup-v{#AppVersion}-x64
+OutputBaseFilename=KriKasPlayerSetup-v{#AppVersion}-x64
 SetupIconFile=..\app\assets\app.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 VersionInfoVersion={#AppVersion}
@@ -41,8 +41,8 @@ VersionInfoProductVersion={#AppVersion}
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
-Name: "startup"; Description: "Start Stremio Native when I sign in"; GroupDescription: "Startup:"; Flags: unchecked
-Name: "magnet"; Description: "Open magnet links with Stremio Native"; GroupDescription: "Link handling:"; Flags: unchecked
+Name: "startup"; Description: "Start KriKas Player when I sign in"; GroupDescription: "Startup:"; Flags: unchecked
+Name: "magnet"; Description: "Open magnet links with KriKas Player"; GroupDescription: "Link handling:"; Flags: unchecked
 
 [Files]
 Source: "{#BuildRoot}\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
@@ -54,9 +54,9 @@ Source: "{#BuildRoot}\licenses\mpv\LICENSE.LGPL"; DestDir: "{app}\licenses\mpv";
 ; AppUserModelID must match SetCurrentProcessExplicitAppUserModelID in the app so
 ; Windows resolves the friendly name and icon shown in the media overlay / taskbar.
 [Icons]
-Name: "{group}\Stremio Native"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; AppUserModelID: "com.stremio.native"
-Name: "{autodesktop}\Stremio Native"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon; AppUserModelID: "com.stremio.native"
-Name: "{userstartup}\Stremio Native"; Filename: "{app}\{#AppExeName}"; Parameters: "--start-hidden"; WorkingDir: "{app}"; Tasks: startup; AppUserModelID: "com.stremio.native"
+Name: "{group}\KriKas Player"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; AppUserModelID: "com.stremio.native"
+Name: "{autodesktop}\KriKas Player"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon; AppUserModelID: "com.stremio.native"
+Name: "{userstartup}\KriKas Player"; Filename: "{app}\{#AppExeName}"; Parameters: "--start-hidden"; WorkingDir: "{app}"; Tasks: startup; AppUserModelID: "com.stremio.native"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\stremio"; ValueType: string; ValueData: "URL:Stremio Protocol"; Flags: uninsdeletekey
@@ -69,18 +69,18 @@ Root: HKCU; Subkey: "Software\Classes\magnet\DefaultIcon"; ValueType: string; Va
 Root: HKCU; Subkey: "Software\Classes\magnet\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExeName}"" ""%1"""; Tasks: magnet
 
 [Run]
-Filename: "{app}\{#AppExeName}"; Description: "Launch Stremio Native"; WorkingDir: "{app}"; Flags: nowait postinstall
+Filename: "{app}\{#AppExeName}"; Description: "Launch KriKas Player"; WorkingDir: "{app}"; Flags: nowait postinstall
 
-; Before 23/12/2026 the shortcuts were called "Stremio", the same name the official app
-; uses. Rename only the ones that open this app; the official app's are left alone.
+; The shortcuts were called "Stremio" (the name the official app uses) and then "Stremio
+; Native". Rename only the ones that open this app; the official app's are left alone.
 [Code]
-procedure RenameOldShortcut(const Folder, NewFolder: String);
+procedure RenameOldShortcut(const Folder, OldName, NewFolder: String);
 var
   Shell, Link: Variant;
   OldPath, NewPath: String;
 begin
-  OldPath := Folder + '\Stremio.lnk';
-  NewPath := NewFolder + '\Stremio Native.lnk';
+  OldPath := Folder + '\' + OldName + '.lnk';
+  NewPath := NewFolder + '\KriKas Player.lnk';
   if not FileExists(OldPath) then Exit;
   try
     Shell := CreateOleObject('WScript.Shell');
@@ -95,13 +95,19 @@ begin
   end;
 end;
 
+procedure RenameOldShortcuts(const OldName: String);
+begin
+  RenameOldShortcut(ExpandConstant('{autodesktop}'), OldName, ExpandConstant('{autodesktop}'));
+  RenameOldShortcut(ExpandConstant('{userstartup}'), OldName, ExpandConstant('{userstartup}'));
+  RenameOldShortcut(ExpandConstant('{userprograms}\') + OldName, OldName, ExpandConstant('{group}'));
+  RemoveDir(ExpandConstant('{userprograms}\') + OldName);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
-    RenameOldShortcut(ExpandConstant('{autodesktop}'), ExpandConstant('{autodesktop}'));
-    RenameOldShortcut(ExpandConstant('{userstartup}'), ExpandConstant('{userstartup}'));
-    RenameOldShortcut(ExpandConstant('{userprograms}\Stremio'), ExpandConstant('{group}'));
-    RemoveDir(ExpandConstant('{userprograms}\Stremio'));
+    RenameOldShortcuts('Stremio');
+    RenameOldShortcuts('Stremio Native');
   end;
 end;

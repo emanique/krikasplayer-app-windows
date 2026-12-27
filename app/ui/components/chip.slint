@@ -20,7 +20,10 @@ export component Chip inherits ButtonSurface {
         ? root.chip-width
         : label-text.preferred-width + 3.5 * root.unit;
     height: 2.75 * root.unit;
-    border-radius: root.height / 2;
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
     interaction-enabled: root.interactive;
     focus-on-tab-navigation: root.interactive;
     accessible-name: root.label;

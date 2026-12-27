@@ -115,7 +115,10 @@ export component SearchBar inherits Rectangle {
     public function focus-input() { search-input.focus-input(); }
 
     height: 3 * root.unit;
-    border-radius: root.height / 2;
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
     border-width: Theme.focus-outline-size;
     border-color: root.has-focus ? Theme.primary-foreground : transparent;
     background: Theme.overlay-color;
@@ -171,7 +174,10 @@ export component SearchField inherits Rectangle {
     }
 
     height: 3.25 * root.unit;
-    border-radius: root.height / 2;
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
     background: root.surface-color;
 
     focus-area := TouchArea {
@@ -201,7 +207,10 @@ export component SearchField inherits Rectangle {
         x: parent.width - 4.7 * root.unit;
         width: 4.7 * root.unit;
         height: parent.height;
-        border-radius: root.height / 2;
+        border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
         enabled: root.enabled;
         accessible-name: root.text == "" ? @tr("STREMIO_TV_NAV_SEARCH" => "Search") : @tr("Clear search");
         clicked => {

@@ -10,7 +10,7 @@ fn write_if_changed(path: &std::path::Path, contents: &[u8]) -> std::io::Result<
     std::fs::write(path, contents)
 }
 
-/// Texts where "Stremio" is this app itself: they show "Stremio Native". The others
+/// Texts where "Stremio" is this app itself: they show "KriKas Player". The others
 /// (account, terms, stremio.com, community add-ons) are about the official service.
 const APP_NAME_KEYS: &[&str] = &[
     "STORAGE_FULL_TEXT",
@@ -28,8 +28,7 @@ const APP_NAME_KEYS: &[&str] = &[
 ];
 
 fn use_app_name(text: &str) -> String {
-    text.replace("Stremio", "Stremio Native")
-        .replace("Stremio Native Native", "Stremio Native")
+    text.replace("Stremio", "KriKas Player")
 }
 
 fn read_json_translation(path: &Path) -> std::io::Result<TranslationMap> {
@@ -203,8 +202,8 @@ fn embed_windows_resources() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=assets/app.ico");
     let mut resources = winres::WindowsResource::new();
     resources.set_icon_with_id("assets/app.ico", "MAINICON");
-    resources.set("FileDescription", "Stremio Native");
-    resources.set("ProductName", "Stremio Native");
+    resources.set("FileDescription", "KriKas Player");
+    resources.set("ProductName", "KriKas Player");
     resources.set("OriginalFilename", "stremio-native.exe");
     resources.compile()?;
     Ok(())

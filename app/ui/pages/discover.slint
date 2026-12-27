@@ -232,8 +232,7 @@ export component DiscoverPage inherits Rectangle {
                             height: 2.75 * root.unit;
                             unit: root.unit;
                             label: @tr("Install");
-                            surface-color: Theme.secondary-accent;
-                            hover-color: Theme.secondary-accent.brighter(0.2);
+                            primary: true;
                             clicked => { root.install-selected-addon(); }
                         }
                     }
@@ -508,7 +507,7 @@ export component DiscoverPage inherits Rectangle {
                     height: 3.25 * root.unit;
                     border-radius: Theme.border-radius;
                     background: option.selected
-                        ? Theme.primary-accent
+                        ? Theme.accent-gradient
                         : (self.has-hover ? Theme.overlay-hover : Theme.overlay-color);
                     accessible-name: option.extra-label + ": " + option.label;
                     clicked => {
@@ -522,7 +521,7 @@ export component DiscoverPage inherits Rectangle {
                         Text {
                             width: 10 * root.unit;
                             text: option.extra-label;
-                            color: Theme.text-secondary;
+                            color: option.selected ? Theme.on-accent : Theme.text-secondary;
                             font-size: 0.9 * root.unit;
                             vertical-alignment: center;
                             overflow: elide;
@@ -530,7 +529,7 @@ export component DiscoverPage inherits Rectangle {
                         Text {
                             horizontal-stretch: 1;
                             text: option.label;
-                            color: Theme.primary-foreground;
+                            color: option.selected ? Theme.on-accent : Theme.primary-foreground;
                             font-size: root.unit;
                             font-weight: option.selected ? 700 : 500;
                             vertical-alignment: center;
@@ -539,7 +538,7 @@ export component DiscoverPage inherits Rectangle {
                         if (option.selected) : Image {
                             width: 1.25 * root.unit;
                             source: @image-url("../assets/images/icons/checkmark.svg");
-                            colorize: Theme.primary-foreground;
+                            colorize: Theme.on-accent;
                             image-fit: contain;
                         }
                     }

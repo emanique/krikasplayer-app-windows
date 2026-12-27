@@ -452,7 +452,9 @@ pub(crate) fn media_grid_metrics(ui: &MainWindow) -> MediaGridMetrics {
     } else {
         14.0
     };
-    let page_width = (logical_width - 6.0 * unit).max(1.0);
+    // The side menu, as wide-menu and menu-width in app.slint.
+    let menu = if logical_width > 80.0 * unit { 14.0 } else { 6.5 };
+    let page_width = (logical_width - menu * unit).max(1.0);
     let columns: usize = if page_width > 2100.0 {
         9
     } else if page_width > 1500.0 {

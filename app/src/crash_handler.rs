@@ -406,11 +406,11 @@ fn append_crash_log(
 fn crash_dialog_message(log_dir: &Path, report: &CrashReport) -> String {
     match (&report.dump_path, &report.error) {
         (Some(path), None) => format!(
-            "Stremio Native closed unexpectedly.\n\nA diagnostic minidump was saved to:\n{}\n\nPlease include this file and stremio.log when reporting the issue.\n\nOpen the crash reports folder?",
+            "KriKas Player closed unexpectedly.\n\nA diagnostic minidump was saved to:\n{}\n\nPlease include this file and stremio.log when reporting the issue.\n\nOpen the crash reports folder?",
             path.display()
         ),
         _ => format!(
-            "Stremio Native closed unexpectedly.\n\nThe crash reporter could not finish writing a minidump. Details were saved to:\n{}\n\nOpen the crash reports folder?",
+            "KriKas Player closed unexpectedly.\n\nThe crash reporter could not finish writing a minidump. Details were saved to:\n{}\n\nOpen the crash reports folder?",
             log_dir.join("crash.log").display()
         ),
     }
@@ -499,7 +499,7 @@ fn show_crash_dialog(
             let error_str = error_detail;
             move || {
                 let report_text = format!(
-                    "### Stremio Native Crash Report\n- **Version**: {}\n- **Build**: {}\n- **Minidump**: `{}`\n- **Log**: `{}`\n- **Capture status**: {}\n\n**Process metadata**:\n```\n{}\n```\n",
+                    "### KriKas Player Crash Report\n- **Version**: {}\n- **Build**: {}\n- **Minidump**: `{}`\n- **Log**: `{}`\n- **Capture status**: {}\n\n**Process metadata**:\n```\n{}\n```\n",
                     env!("CARGO_PKG_VERSION"),
                     env!("STREMIO_BUILD_VERSION"),
                     dump_str,
@@ -518,7 +518,7 @@ fn show_crash_dialog(
 
         dialog.on_report_github({
             move || {
-                let github_url = "https://github.com/emanique/stremio-native-app-windows/issues/new?title=%5BCrash%5D+Application+Crash+Report";
+                let github_url = "https://github.com/emanique/krikasplayer-app-windows/issues/new?title=%5BCrash%5D+Application+Crash+Report";
                 let _ = open::that(github_url);
             }
         });
@@ -553,7 +553,7 @@ fn show_fallback_dialog(message: &str, crash_dir: &Path) {
         core::PCWSTR,
     };
 
-    let title = "Stremio Native closed unexpectedly";
+    let title = "KriKas Player closed unexpectedly";
     let title_w = title
         .encode_utf16()
         .chain(std::iter::once(0))
@@ -581,7 +581,7 @@ fn show_fallback_dialog(message: &str, crash_dir: &Path) {
 #[cfg(target_os = "macos")]
 fn show_fallback_dialog(message: &str, crash_dir: &Path) {
     const SCRIPT: &str = r#"on run argv
-set dialogResult to display alert "Stremio Native closed unexpectedly" message (item 1 of argv) as critical buttons {"Close", "Open Reports"} default button "Open Reports" cancel button "Close"
+set dialogResult to display alert "KriKas Player closed unexpectedly" message (item 1 of argv) as critical buttons {"Close", "Open Reports"} default button "Open Reports" cancel button "Close"
 return button returned of dialogResult
 end run"#;
 
@@ -602,7 +602,7 @@ fn show_fallback_dialog(message: &str, crash_dir: &Path) {
     let zenity = Command::new("zenity")
         .arg("--question")
         .arg("--no-markup")
-        .arg("--title=Stremio Native closed unexpectedly")
+        .arg("--title=KriKas Player closed unexpectedly")
         .arg("--icon-name=dialog-error")
         .arg("--ok-label=Open Reports")
         .arg("--cancel-label=Close")
@@ -615,7 +615,7 @@ fn show_fallback_dialog(message: &str, crash_dir: &Path) {
             .arg("--yesno")
             .arg(message)
             .arg("--title")
-            .arg("Stremio Native closed unexpectedly")
+            .arg("KriKas Player closed unexpectedly")
             .status()
             .is_ok_and(|status| status.success()),
         Err(error) => {

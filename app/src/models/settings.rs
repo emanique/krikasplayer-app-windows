@@ -1754,8 +1754,8 @@ async fn sc_file_action(client: &reqwest::Client, ui_weak: &slint::Weak<MainWind
 
 // ── Theme shared with the web player (account setting interfaceTheme) ──
 
-fn theme_apply(ui: &MainWindow, id: &str) -> bool {
-    let Some((idx, t)) = crate::themes_shared::by_id(id) else { return false };
+fn theme_apply(ui: &MainWindow, id: &str) {
+    let (idx, t) = crate::themes_shared::by_id_or_default(id);
     let parse = |h: &str| crate::config::parse_color(h).unwrap_or(slint::Color::from_rgb_u8(0, 0, 0));
     let text = parse(t.7);
     let card = parse(t.5);
@@ -1782,14 +1782,13 @@ fn theme_apply(ui: &MainWindow, id: &str) -> bool {
     crate::apply_theme(ui, &current);
     ui.global::<crate::Theme>().set_active_preset_idx(idx as i32);
     ui.set_settings_interface_theme(t.1.into());
-    true
 }
 
 fn setup_interface_theme(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, AppModel>>) {
     let names: Vec<slint::SharedString> = crate::themes_shared::THEMES.iter().map(|t| t.1.into()).collect();
     ui.set_settings_interface_theme_options(std::rc::Rc::new(slint::VecModel::from(names)).into());
     let current = crate::config::load_config().theme.theme_id;
-    let name = crate::themes_shared::by_id(if current.is_empty() { "blueberry" } else { &current }).map(|(_, t)| t.1).unwrap_or("Blueberry");
+    let name = crate::themes_shared::by_id_or_default(&current).1.1;
     ui.set_settings_interface_theme(name.into());
     let runtime = runtime.clone();
     let ui_weak = ui.as_weak();

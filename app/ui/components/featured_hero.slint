@@ -2,8 +2,7 @@ import { Theme } from "../theme.slint";
 import { MediaCardItem } from "media_card.slint";
 import { ButtonSurface } from "button.slint";
 
-// The same card as FeaturedHero.kt in the Android app and FeaturedHero.tsx in
-// the web player. The items carry the background artwork as their poster and
+// The same stage as in the web player and in the Android apps. The items carry the background artwork as their poster and
 // the year and rating as their description.
 export component FeaturedHero inherits Rectangle {
     in property <[MediaCardItem]> items: [];
@@ -15,9 +14,9 @@ export component FeaturedHero inherits Rectangle {
     private property <int> selected: 0;
     private property <int> index: root.items.length > 0 ? mod(root.selected, root.items.length) : 0;
 
-    background: Theme.overlay;
-    border-radius: 26px;
-    clip: true;
+    // The list leaves when there is no room for it; then there is a line for each film.
+    private property <bool> has-list: root.items.length > 1 && root.width > 58 * root.unit;
+    private property <length> list-width: 19 * root.unit;
 
     Timer {
         interval: 5s;
@@ -25,120 +24,205 @@ export component FeaturedHero inherits Rectangle {
         triggered => { root.selected = mod(root.index + 1, root.items.length); }
     }
 
-    hover-area := TouchArea {
-        for item[i] in root.items : slide := Rectangle {
-            function request-poster-if-needed() {
-                if (item.poster.width == 0 && item.poster-url != "") {
-                    root.poster-requested(item.poster-url);
+    stage := Rectangle {
+        x: 0px;
+        width: root.has-list ? root.width - root.list-width - 0.8 * root.unit : root.width;
+        border-top-left-radius: 3 * root.unit;
+        border-top-right-radius: 0.8 * root.unit;
+        border-bottom-right-radius: 3 * root.unit;
+        border-bottom-left-radius: 0.8 * root.unit;
+        background: Theme.modal-color;
+        clip: true;
+
+        hover-area := TouchArea {
+            for item[i] in root.items : slide := Rectangle {
+                function request-poster-if-needed() {
+                    if (item.poster.width == 0 && item.poster-url != "") {
+                        root.poster-requested(item.poster-url);
+                    }
                 }
-            }
 
-            x: (i - root.index) * root.width;
-            y: 0px;
-            width: root.width;
-            height: root.height;
-            visible: self.x > -root.width && self.x < root.width;
+                x: (i - root.index) * stage.width;
+                y: 0px;
+                width: stage.width;
+                height: stage.height;
+                visible: self.x > -stage.width && self.x < stage.width;
 
-            animate x { duration: 450ms; easing: ease; }
+                animate x { duration: 450ms; easing: ease; }
 
-            init => { self.request-poster-if-needed(); }
+                init => { self.request-poster-if-needed(); }
 
-            Image {
-                width: 100%;
-                height: 100%;
-                source: item.poster;
-                image-fit: ImageFit.cover;
-            }
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    source: item.poster;
+                    image-fit: ImageFit.cover;
+                }
 
-            Rectangle {
-                width: 100%;
-                height: 100%;
-                background: @linear-gradient(90deg, #050515ee 0%, #05051588 52%, #05051522 100%);
-            }
+                Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    background: @linear-gradient(180deg, #17121c00 0%, #17121c00 38%, #17121cd9 80%, #17121cf2 100%);
+                }
 
-            Rectangle {
-                width: 100%;
-                height: 100%;
-                background: @linear-gradient(180deg, Theme.background.with-alpha(0) 0%, Theme.background.with-alpha(0) 68%, Theme.background 100%);
-            }
+                ButtonSurface {
+                    width: 100%;
+                    height: 100%;
+                    border-top-left-radius: 3 * root.unit;
+                    border-top-right-radius: 0.8 * root.unit;
+                    border-bottom-right-radius: 3 * root.unit;
+                    border-bottom-left-radius: 0.8 * root.unit;
+                    accessible-name: item.title;
+                    enabled: i == root.index;
+                    opacity: 1;
+                    clicked => { root.item-selected(item.id, item.media-type, item.video-id); }
+                }
 
-            ButtonSurface {
-                width: 100%;
-                height: 100%;
-                border-radius: root.border-radius;
-                accessible-name: item.title;
-                enabled: i == root.index;
-                opacity: 1;
-                clicked => { root.item-selected(item.id, item.media-type, item.video-id); }
-            }
-
-            VerticalLayout {
-                x: 2 * root.unit;
-                width: max(0px, parent.width - 4 * root.unit);
-                height: parent.height - 2 * root.unit;
-                alignment: end;
-                spacing: 0.875 * root.unit;
-
-                HorizontalLayout {
-                    alignment: start;
+                play := Rectangle {
+                    x: 2 * root.unit;
+                    y: parent.height - self.height - 2.2 * root.unit;
+                    width: 4.6 * root.unit;
+                    height: 4.6 * root.unit;
+                    border-radius: self.width / 2;
+                    border-width: 0.3 * root.unit;
+                    border-color: Theme.primary-accent.with-alpha(0.35);
 
                     Rectangle {
-                        background: #ffffff3d;
-                        border-radius: self.height / 2;
+                        width: 4 * root.unit;
+                        height: 4 * root.unit;
+                        border-radius: self.width / 2;
+                        background: Theme.accent-gradient;
 
-                        HorizontalLayout {
-                            padding-left: root.unit;
-                            padding-right: root.unit;
-                            padding-top: 0.55 * root.unit;
-                            padding-bottom: 0.55 * root.unit;
-
-                            Text {
-                                text: "Featured now";
-                                color: white;
-                                font-size: 0.875 * root.unit;
-                                font-weight: 800;
-                            }
+                        Image {
+                            x: (parent.width - self.width) / 2 + 0.1 * root.unit;
+                            width: 1.9 * root.unit;
+                            height: 1.9 * root.unit;
+                            source: @image-url("../assets/images/icons/play.svg");
+                            colorize: Theme.on-accent;
+                            image-fit: contain;
                         }
                     }
                 }
 
-                Text {
-                    text: item.title;
-                    color: white;
-                    font-size: 2.75 * root.unit;
-                    font-weight: 800;
-                    overflow: elide;
-                }
+                VerticalLayout {
+                    x: 7.8 * root.unit;
+                    y: play.y - 0.6 * root.unit;
+                    width: max(0px, parent.width - 9.8 * root.unit);
+                    height: play.height + 1.2 * root.unit;
+                    alignment: center;
+                    spacing: 0.15 * root.unit;
 
-                Text {
-                    text: item.description;
-                    color: #e7e1ff;
-                    font-size: 1.05 * root.unit;
-                    font-weight: 600;
-                    overflow: elide;
+                    Text {
+                        text: @tr("Featured");
+                        color: Theme.primary-accent;
+                        font-size: 0.95 * root.unit;
+                        font-weight: 600;
+                    }
+
+                    Text {
+                        text: item.title;
+                        color: white;
+                        font-size: 2.3 * root.unit;
+                        font-weight: 700;
+                        overflow: elide;
+                    }
+
+                    Text {
+                        text: item.description;
+                        color: #ccbeba;
+                        font-size: root.unit;
+                        font-weight: 500;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            if (root.items.length > 1 && !root.has-list) : HorizontalLayout {
+                x: 7.8 * root.unit;
+                y: parent.height - self.height - 0.4 * root.unit;
+                width: self.preferred-width;
+                height: 1.2 * root.unit;
+
+                for item[i] in root.items : TouchArea {
+                    width: 1.9 * root.unit;
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.selected = i; }
+
+                    Rectangle {
+                        x: 0px;
+                        width: 1.5 * root.unit;
+                        height: 3px;
+                        border-radius: 2px;
+                        background: i == root.index ? Theme.primary-accent : #ffffff4d;
+                    }
                 }
             }
         }
+    }
 
-        if (root.items.length > 1) : HorizontalLayout {
-            x: (parent.width - self.preferred-width) / 2;
-            y: parent.height - self.height - 10px;
-            width: self.preferred-width;
-            height: 22px;
+    if (root.has-list) : VerticalLayout {
+        x: parent.width - root.list-width;
+        width: root.list-width;
+        height: parent.height;
+        spacing: 0.5 * root.unit;
 
-            for item[i] in root.items : dot := TouchArea {
-                width: (i == root.index ? 12px : 6px) + 6px;
-                mouse-cursor: MouseCursor.pointer;
-                clicked => { root.selected = i; }
+        for item[i] in root.items : entry := ButtonSurface {
+            vertical-stretch: 1;
+            border-top-left-radius: 1.2 * root.unit;
+            border-top-right-radius: 0.4 * root.unit;
+            border-bottom-right-radius: 1.2 * root.unit;
+            border-bottom-left-radius: 0.4 * root.unit;
+            background: i == root.index
+                ? Theme.accent-gradient
+                : (self.has-hover ? Theme.overlay-hover : Theme.overlay-color);
+            accessible-name: item.title;
+            clicked => {
+                if (i == root.index) {
+                    root.item-selected(item.id, item.media-type, item.video-id);
+                } else {
+                    root.selected = i;
+                }
+            }
 
-                animate width { duration: 200ms; easing: ease; }
+            thumb := Rectangle {
+                x: 0.4 * root.unit;
+                y: 0.4 * root.unit;
+                width: min(6 * root.unit, self.height * 1.6);
+                height: parent.height - 0.8 * root.unit;
+                border-top-left-radius: 0.9 * root.unit;
+                border-top-right-radius: 0.3 * root.unit;
+                border-bottom-right-radius: 0.9 * root.unit;
+                border-bottom-left-radius: 0.3 * root.unit;
+                background: Theme.modal-color;
+                clip: true;
 
-                Rectangle {
-                    x: 3px;
-                    width: parent.width - 6px;
-                    height: 6px;
-                    border-radius: 3px;
-                    background: i == root.index ? #ffffff : #ffffff66;
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    source: item.poster;
+                    image-fit: cover;
+                }
+            }
+
+            VerticalLayout {
+                x: thumb.x + thumb.width + 0.8 * root.unit;
+                width: max(0px, parent.width - self.x - 0.6 * root.unit);
+                height: parent.height;
+                alignment: center;
+                spacing: 0.1 * root.unit;
+
+                Text {
+                    text: item.title;
+                    color: i == root.index ? Theme.on-accent : Theme.primary-foreground;
+                    font-size: root.unit;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                Text {
+                    text: item.description;
+                    color: i == root.index ? Theme.on-accent : Theme.text-secondary;
+                    font-size: 0.8 * root.unit;
+                    overflow: elide;
                 }
             }
         }

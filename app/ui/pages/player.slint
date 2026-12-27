@@ -1221,7 +1221,7 @@ export component PlayerPage inherits Rectangle {
             track-color: Theme.primary-foreground;
             track-opacity: 0.3;
             buffered-color: Theme.primary-foreground.with-alpha(0.5);
-            progress-color: Theme.accent;
+            progress-color: Theme.accent-gradient;
             thumb-color: Theme.accent;
             thumb-border-width: 4px;
             thumb-border-color: Theme.primary-accent.with-alpha(0.6);
@@ -1327,6 +1327,11 @@ export component PlayerPage inherits Rectangle {
             alignment: start;
 
             PlayerIconButton {
+                border-radius: self.height / 2;
+                icon-size: 30px;
+                surface-color: Theme.accent-gradient;
+                hover-color: Theme.accent-gradient;
+                foreground-color: Theme.on-accent;
                 icon-source: paused
                     ? @image-url("../assets/images/icons/play.svg")
                     : @image-url("../assets/images/icons/pause.svg");
@@ -1367,7 +1372,7 @@ export component PlayerPage inherits Rectangle {
                 track-color: Theme.primary-foreground;
                 track-opacity: 0.2;
                 buffered-color: transparent;
-                progress-color: Theme.primary-accent;
+                progress-color: Theme.accent-gradient;
                 thumb-color: Theme.primary-accent;
                 changed(value) => { change-volume(value); }
             }
@@ -1557,6 +1562,11 @@ export component PlayerPage inherits Rectangle {
             alignment: center;
 
             PlayerIconButton {
+                border-radius: self.height / 2;
+                icon-size: 30px;
+                surface-color: Theme.accent-gradient;
+                hover-color: Theme.accent-gradient;
+                foreground-color: Theme.on-accent;
                 icon-source: paused
                     ? @image-url("../assets/images/icons/play.svg")
                     : @image-url("../assets/images/icons/pause.svg");

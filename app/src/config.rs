@@ -42,7 +42,7 @@ pub struct AppConfig {
 }
 
 fn default_font_family() -> String {
-    "Plus Jakarta Sans".to_string()
+    "Rubik".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -104,42 +104,42 @@ impl Default for ThemeConfig {
         Self {
             active_preset_idx: 0,
             theme_id: String::new(),
-            font_family: "Plus Jakarta Sans".to_string(),
-            background: "#0c0b11".to_string(),
-            secondary_background: "#1a173e".to_string(),
-            sidebar_background: "#0f0d2099".to_string(),
-            modal_background: "#0f0d20".to_string(),
+            font_family: "Rubik".to_string(),
+            background: "#17121c".to_string(),
+            secondary_background: "#3a201e".to_string(),
+            sidebar_background: "#261d27d9".to_string(),
+            modal_background: "#261d27".to_string(),
             drawer_background: "#00000066".to_string(),
-            control_background: "#ffffff0d".to_string(),
-            overlay: "#ffffff0d".to_string(),
-            overlay_hover: "#ffffff14".to_string(),
-            overlay_pressed: "#ffffff20".to_string(),
-            divider: "#ffffff14".to_string(),
+            control_background: "#ffe2cc14".to_string(),
+            overlay: "#ffe2cc14".to_string(),
+            overlay_hover: "#fff4e624".to_string(),
+            overlay_pressed: "#fff4e630".to_string(),
+            divider: "#fff4e61f".to_string(),
             scrim: "#00000066".to_string(),
-            accent: "#7b5bf5".to_string(),
-            accent_hover: "#9275f7".to_string(),
-            success: "#22b365".to_string(),
-            warning: "#f6c700".to_string(),
-            info: "#1245a6".to_string(),
-            danger: "#dc2626".to_string(),
-            focus: "#ffffffe6".to_string(),
-            title_bar: "#15122b".to_string(),
-            card_background: "#151320".to_string(),
-            card_border: "#201e2f".to_string(),
-            text_primary: "#ffffffe6".to_string(),
-            text_secondary: "#ffffff99".to_string(),
-            text_muted: "#ffffff66".to_string(),
-            skeleton_base: "#1a1828".to_string(),
-            skeleton_shimmer: "#2a2838".to_string(),
+            accent: "#ff801a".to_string(),
+            accent_hover: "#ff9a45".to_string(),
+            success: "#4cbb8a".to_string(),
+            warning: "#ffb248".to_string(),
+            info: "#7a3a18".to_string(),
+            danger: "#ec525b".to_string(),
+            focus: "#ffffff".to_string(),
+            title_bar: "#1c1621".to_string(),
+            card_background: "#261d27".to_string(),
+            card_border: "#40353b".to_string(),
+            text_primary: "#fff4e6".to_string(),
+            text_secondary: "#fff4e6b3".to_string(),
+            text_muted: "#fff4e680".to_string(),
+            skeleton_base: "#2b2230".to_string(),
+            skeleton_shimmer: "#3a2f3d".to_string(),
             saved_colors: [
                 "#10b981", "#3b82f6", "#6366f1", "#8b5cf6", "#d946ef", "#f43f5e", "#ef4444",
-                "#f97316", "#7b5bf5",
+                "#f97316", "#ff801a",
             ]
             .iter()
             .map(|hex| hex.to_string())
             .collect(),
             saved_gradients: vec![
-                saved_gradient(135.0, "#7b5bf5", "#1a173e"),
+                saved_gradient(165.0, "#ffa41b", "#f9571a"),
                 saved_gradient(135.0, "#3b82f6", "#1c2541"),
                 saved_gradient(135.0, "#10b981", "#047857"),
                 saved_gradient(135.0, "#f43f5e", "#881337"),
@@ -153,7 +153,7 @@ impl Default for ThemeConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            config_version: 3,
+            config_version: 4,
             server_url: "http://127.0.0.1:11470".to_string(),
             active_tab: 0,
             auto_launch_player: true,
@@ -214,6 +214,26 @@ impl AppConfig {
                 self.hover_trailer_preview_delay_ms = DEFAULT_HOVER_PREVIEW_DELAY_MS;
             }
             self.config_version = 3;
+        }
+        if self.config_version < 4 {
+            // The look changed with the name of the app. Who never picked a
+            // theme or a letter has the old defaults stored, and gets the new
+            // ones; anything that was picked stays.
+            if self.theme.theme_id.is_empty()
+                && self.theme.accent.eq_ignore_ascii_case("#7b5bf5")
+                && self.theme.background.eq_ignore_ascii_case("#0c0b11")
+            {
+                self.theme = ThemeConfig {
+                    font_family: std::mem::take(&mut self.theme.font_family),
+                    saved_colors: std::mem::take(&mut self.theme.saved_colors),
+                    saved_gradients: std::mem::take(&mut self.theme.saved_gradients),
+                    ..ThemeConfig::default()
+                };
+            }
+            if self.theme.font_family == "Plus Jakarta Sans" {
+                self.theme.font_family = default_font_family();
+            }
+            self.config_version = 4;
         }
         self.config_version != original_version
     }
@@ -365,10 +385,41 @@ mod tests {
         let mut config = legacy_config();
 
         assert!(config.migrate());
-        assert_eq!(config.config_version, 3);
-        assert_eq!(config.theme.background, "#0c0b11");
-        assert_eq!(config.theme.secondary_background, "#1a173e");
-        assert_eq!(config.theme.success, "#22b365");
+        assert_eq!(config.config_version, 4);
+        assert_eq!(config.theme.background, "#17121c");
+        assert_eq!(config.theme.secondary_background, "#3a201e");
+        assert_eq!(config.theme.success, "#4cbb8a");
+    }
+
+    #[test]
+    fn the_old_default_look_gives_place_to_the_new_one() {
+        let mut config = AppConfig {
+            config_version: 3,
+            ..Default::default()
+        };
+        config.theme.accent = "#7b5bf5".to_string();
+        config.theme.background = "#0c0b11".to_string();
+        config.theme.font_family = "Plus Jakarta Sans".to_string();
+
+        assert!(config.migrate());
+        assert_eq!(config.theme.accent, "#ff801a");
+        assert_eq!(config.theme.font_family, "Rubik");
+    }
+
+    #[test]
+    fn a_theme_that_was_picked_stays() {
+        let mut config = AppConfig {
+            config_version: 3,
+            ..Default::default()
+        };
+        config.theme.theme_id = "blueberry".to_string();
+        config.theme.accent = "#7b5bf5".to_string();
+        config.theme.background = "#0c0b11".to_string();
+        config.theme.font_family = "Outfit".to_string();
+
+        assert!(config.migrate());
+        assert_eq!(config.theme.accent, "#7b5bf5");
+        assert_eq!(config.theme.font_family, "Outfit");
     }
 
     #[test]
@@ -377,7 +428,7 @@ mod tests {
         config.theme.accent = "#ff3366".to_string();
 
         assert!(config.migrate());
-        assert_eq!(config.config_version, 3);
+        assert_eq!(config.config_version, 4);
         assert_eq!(config.theme.background, "#08070d");
         assert_eq!(config.theme.accent, "#ff3366");
     }
@@ -393,7 +444,7 @@ mod tests {
         };
 
         assert!(config.migrate());
-        assert_eq!(config.config_version, 3);
+        assert_eq!(config.config_version, 4);
         assert_eq!(
             config.hover_trailer_preview_delay_ms,
             DEFAULT_HOVER_PREVIEW_DELAY_MS
@@ -428,7 +479,7 @@ mod tests {
         assert_eq!(config.theme.background, "#111111");
         assert_eq!(config.theme.accent, "#abcdef");
         assert_eq!(config.theme.drawer_background, "#00000066");
-        assert_eq!(config.theme.text_muted, "#ffffff66");
+        assert_eq!(config.theme.text_muted, "#fff4e680");
     }
 
     #[test]

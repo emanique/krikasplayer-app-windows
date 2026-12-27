@@ -211,9 +211,12 @@ component ScChip inherits Rectangle {
     callback clicked;
     height: 2.4 * root.unit;
     width: t.preferred-width + 2.4 * root.unit;
-    border-radius: self.height / 2;
-    background: root.selected ? Theme.secondary-accent : (ta.has-hover ? Theme.overlay-hover : Theme.overlay);
-    t := Text { text: root.label; color: Theme.text-primary; font-size: 0.85 * root.unit; font-weight: root.selected ? 700 : 500; vertical-alignment: center; horizontal-alignment: center; }
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
+    background: root.selected ? Theme.accent-gradient : (ta.has-hover ? Theme.overlay-hover : Theme.overlay);
+    t := Text { text: root.label; color: root.selected ? Theme.on-accent : Theme.text-primary; font-size: 0.85 * root.unit; font-weight: root.selected ? 700 : 500; vertical-alignment: center; horizontal-alignment: center; }
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
@@ -225,7 +228,10 @@ component ScButton inherits Rectangle {
     callback clicked;
     width: 6.2 * root.unit;
     height: 2.4 * root.unit;
-    border-radius: self.height / 2;
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
     border-width: 1px;
     border-color: root.danger ? #e05555 : Theme.surface-light;
     background: ta.has-hover && root.enabled ? (root.danger ? #e0555533 : Theme.overlay-hover) : transparent;
@@ -549,7 +555,7 @@ export component SettingsPage inherits Rectangle {
     private property <bool> sc-cache-size-open: false;
     callback open-external-url(string);
     callback open-theme-studio;
-    in-out property <string> interface-theme: "Blueberry";
+    in-out property <string> interface-theme: "KriKas";
     in property <[string]> interface-theme-options: [];
     private property <bool> interface-theme-open: false;
     callback change-interface-theme(string);
@@ -2565,10 +2571,10 @@ export component SettingsPage inherits Rectangle {
                             clicked => { root.open-external-url("https://stremio.zendesk.com/hc/en-us"); }
                         }
                     }
-                    SettingsSubheader { unit: root.unit; title: @tr("ABOUT_STREMIO" => "About Stremio Native"); }
+                    SettingsSubheader { unit: root.unit; title: @tr("ABOUT_STREMIO" => "About KriKas Player"); }
                     SettingsCard {
                         unit: root.unit;
-                        SettingsValue { unit: root.unit; label: "Stremio Native"; value: "by KriKas"; }
+                        SettingsValue { unit: root.unit; label: "KriKas Player"; value: "by KriKas"; }
                         if (root.application-version != "") : SettingsValue { unit: root.unit; label: @tr("SETTINGS_APP_VERSION" => "App Version"); value: root.application-version; }
                         if (root.build-version != "") : SettingsValue { unit: root.unit; label: @tr("SETTINGS_BUILD_VERSION" => "Build Version"); value: root.build-version; }
                         if (root.server-version != "") : SettingsValue { unit: root.unit; label: @tr("SETTINGS_SERVER_VERSION" => "Server Version"); value: root.server-version; }

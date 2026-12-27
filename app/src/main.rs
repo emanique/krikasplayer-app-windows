@@ -345,6 +345,11 @@ fn apply_theme(ui: &MainWindow, config: &config::AppConfig) {
     set_color!(&config.theme.text_muted, set_text_muted);
     set_color!(&config.theme.skeleton_base, set_skeleton_base);
     set_color!(&config.theme.skeleton_shimmer, set_skeleton_shimmer);
+    // The components read these names of the same colours.
+    set_color!(&config.theme.accent, set_primary_accent);
+    set_color!(&config.theme.text_primary, set_primary_foreground);
+    set_color!(&config.theme.overlay, set_overlay_color);
+    set_color!(&config.theme.modal_background, set_modal_color);
     if !config.theme.font_family.is_empty() {
         theme.set_font_family(config.theme.font_family.as_str().into());
     }
@@ -1123,7 +1128,7 @@ fn setup_integration_management(ui: &MainWindow) {
                             integrations::send_notification(
                                 profile.as_str(),
                                 kind,
-                                "Stremio Native notification test succeeded.",
+                                "KriKas Player notification test succeeded.",
                             )
                             .await?;
                             format!("{provider} connected and tested")

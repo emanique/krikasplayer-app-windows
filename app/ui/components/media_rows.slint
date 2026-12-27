@@ -384,7 +384,7 @@ export component EpisodeRow inherits Rectangle {
             height: 3 * root.unit;
             border-radius: self.width / 2;
             background: self.has-hover || self.has-focus
-                ? Theme.secondary-accent
+                ? Theme.accent-gradient
                 : Theme.overlay-color;
             accessible-name: @tr("CTX_WATCH" => "Watch");
             clicked => { root.play(); }

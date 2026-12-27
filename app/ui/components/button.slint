@@ -123,18 +123,21 @@ export component PillButton inherits ButtonSurface {
     in property <int> label-font-weight: 700;
     in property <bool> primary: false;
     in property <bool> outlined: false;
-    in property <brush> accent-color: Theme.primary-accent;
+    in property <brush> accent-color: Theme.accent-gradient;
     in property <brush> surface-color: Theme.overlay-color;
     in property <brush> hover-color: root.primary ? root.accent-color : Theme.overlay-hover;
-    in property <brush> foreground-color: Theme.primary-foreground;
+    in property <brush> foreground-color: root.primary ? Theme.on-accent : Theme.primary-foreground;
     in property <brush> hover-foreground-color: root.foreground-color;
-    in property <brush> outline-color: root.primary ? root.accent-color : Theme.surface-light;
+    in property <brush> outline-color: root.primary ? Theme.primary-accent : Theme.surface-light;
     in property <brush> hover-outline-color: root.outline-color;
     in property <bool> show-hover-outline: true;
     in property <float> idle-opacity: 1;
 
     height: 3.5 * root.unit;
-    border-radius: root.height / 2;
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
     border-width: root.has-focus || root.outlined
         || (root.has-hover && root.show-hover-outline)
         ? Theme.focus-outline-size
@@ -218,7 +221,10 @@ export component MenuButton inherits ButtonSurface {
     in property <brush> hover-color: Theme.overlay-color;
 
     height: 4 * root.unit;
-    border-radius: root.height / 2;
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
     border-width: root.has-focus ? Theme.focus-outline-size : 0px;
     background: root.selected
         ? root.selected-color
@@ -290,7 +296,10 @@ export component ChevronTextButton inherits ButtonSurface {
 
     width: 6.5 * root.unit;
     height: 3 * root.unit;
-    border-radius: root.height / 2;
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
     background: root.has-hover || root.has-focus ? Theme.overlay-color : transparent;
     accessible-name: root.label;
 
@@ -353,7 +362,7 @@ export component IconAction inherits ButtonSurface {
     in property <brush> surface-color: Theme.modal-color.with-alpha(0.68);
     in property <brush> hover-color: Theme.overlay-hover;
     in property <brush> foreground-color: Theme.primary-foreground;
-    in property <brush> active-foreground-color: root.foreground-color;
+    in property <brush> active-foreground-color: Theme.on-accent;
 
     width: root.wide ? 11.5 * root.unit : 4 * root.unit;
     height: 4 * root.unit;
@@ -415,7 +424,10 @@ export component IconActionPair inherits Rectangle {
 
     width: 8 * root.unit;
     height: 4 * root.unit;
-    border-radius: root.height / 2;
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
     background: root.surface-color;
     clip: true;
     opacity: root.enabled ? 1 : 0.5;
@@ -437,7 +449,7 @@ export component IconActionPair inherits Rectangle {
                 width: 1.65 * root.unit;
                 height: 1.65 * root.unit;
                 source: root.first-icon;
-                colorize: Theme.primary-foreground;
+                colorize: root.first-active ? Theme.on-accent : Theme.primary-foreground;
                 opacity: 1.0;
                 image-fit: contain;
             }
@@ -459,7 +471,7 @@ export component IconActionPair inherits Rectangle {
                 width: 1.65 * root.unit;
                 height: 1.65 * root.unit;
                 source: root.second-icon;
-                colorize: Theme.primary-foreground;
+                colorize: root.second-active ? Theme.on-accent : Theme.primary-foreground;
                 opacity: 1.0;
                 image-fit: contain;
             }

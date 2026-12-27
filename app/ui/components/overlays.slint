@@ -251,11 +251,14 @@ export component ModalDialog inherits Rectangle {
                 min-width: 8 * root.unit;
                 preferred-width: 12 * root.unit;
                 height: 3.5 * root.unit;
-                border-radius: self.height / 2;
+                border-top-left-radius: Theme.button-round;
+                border-top-right-radius: Theme.button-short;
+                border-bottom-right-radius: Theme.button-round;
+                border-bottom-left-radius: Theme.button-short;
                 enabled: action.enabled;
                 accessible-name: action.label;
                 background: action.primary
-                    ? (self.has-hover ? transparent : Theme.secondary-accent)
+                    ? (self.has-hover ? transparent : Theme.accent-gradient)
                     : (self.has-hover ? Theme.overlay-hover : Theme.overlay-color);
                 border-width: self.has-focus || (action.primary && self.has-hover)
                     ? Theme.focus-outline-size
@@ -280,13 +283,13 @@ export component ModalDialog inherits Rectangle {
                             width: 1.2 * root.unit;
                             height: 1.2 * root.unit;
                             source: action.icon;
-                            colorize: Theme.primary-foreground;
+                            colorize: action.primary && !action-button.has-hover ? Theme.on-accent : Theme.primary-foreground;
                             image-fit: contain;
                         }
                     }
                     Text {
                         text: action.label;
-                        color: Theme.primary-foreground;
+                        color: action.primary && !action-button.has-hover ? Theme.on-accent : Theme.primary-foreground;
                         font-size: 1.1 * root.unit;
                         font-weight: 700;
                         vertical-alignment: center;

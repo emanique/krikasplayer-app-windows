@@ -25,7 +25,7 @@ component BrandHeader inherits Rectangle {
         y: 8 * root.unit;
         width: parent.width;
         height: 3.6 * root.unit;
-        text: @tr("WEBSITE_FREEDOM_TO_STREAM" => "Freedom to Stream");
+        text: @tr("Your films, on every screen");
         color: #ffffff;
         font-size: 3 * root.unit;
         font-weight: 600;
@@ -37,7 +37,7 @@ component BrandHeader inherits Rectangle {
         y: 12.1 * root.unit;
         width: parent.width;
         height: 1.8 * root.unit;
-        text: @tr("All the video content you enjoy in one place");
+        text: @tr("What your home keeps and your add-ons bring, in one place");
         color: #ffffff99;
         font-size: 1.5 * root.unit;
         font-weight: 400;
@@ -176,7 +176,7 @@ component FormSection inherits VerticalLayout {
         surface-color: transparent;
         hover-color: #ffffff;
         foreground-color: #ffffff;
-        hover-foreground-color: #0c0b11;
+        hover-foreground-color: #17121c;
         outline-color: #ffffff40;
         clicked => { root.submit(); }
     }
@@ -240,7 +240,7 @@ component OptionsSection inherits VerticalLayout {
         surface-color: transparent;
         hover-color: #ffffff;
         foreground-color: #ffffff;
-        hover-foreground-color: #0c0b11;
+        hover-foreground-color: #17121c;
         outline-color: #ffffff40;
         clicked => { root.toggle-mode(); }
     }
@@ -254,7 +254,7 @@ component OptionsSection inherits VerticalLayout {
         surface-color: transparent;
         hover-color: #ffffff;
         foreground-color: #ffffff;
-        hover-foreground-color: #0c0b11;
+        hover-foreground-color: #17121c;
         outline-color: #ffffff40;
         clicked => { root.guest-login(); }
     }
@@ -300,8 +300,7 @@ export component AuthPage inherits Rectangle {
     Image {
         width: parent.width;
         height: parent.height;
-        // Pre-rasterized from intro-background.svg so FemtoVG never evaluates
-        // the 6rem Gaussian blur during hover, input, or layout frames.
+        // A picture, so that nothing has to blur during hover, input or layout.
         source: @image-url("../assets/images/intro-background.png");
         image-fit: cover;
     }
@@ -503,7 +502,7 @@ export component AuthPage inherits Rectangle {
                         hover-color: transparent;
                         outline-color: Theme.accent;
                         hover-outline-color: Theme.accent;
-                        foreground-color: Theme.text-primary;
+                        foreground-color: Theme.on-accent;
                         hover-foreground-color: Theme.accent;
                         clicked => { root.send-password-reset(); }
                     }

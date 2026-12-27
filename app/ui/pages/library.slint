@@ -143,9 +143,12 @@ export component LibraryPage inherits Rectangle {
                     for sort-label in ["Last Watched", "A–Z", "Z–A", "Most Watched", "Watched", "Not Watched"] : ButtonSurface {
                         height: 3.25 * root.unit;
                         min-width: 7 * root.unit;
-                        border-radius: self.height / 2;
+                        border-top-left-radius: Theme.button-round;
+                        border-top-right-radius: Theme.button-short;
+                        border-bottom-right-radius: Theme.button-round;
+                        border-bottom-left-radius: Theme.button-short;
                         background: sort-label == root.active-sort
-                            ? Theme.primary-accent
+                            ? Theme.accent-gradient
                             : (self.has-hover ? Theme.overlay-hover : Theme.overlay-color);
                         border-width: self.has-focus ? Theme.focus-outline-size : 0px;
                         border-color: Theme.surface-light;
@@ -156,7 +159,7 @@ export component LibraryPage inherits Rectangle {
                         }
                         Text {
                             text: sort-label;
-                            color: Theme.primary-foreground;
+                            color: sort-label == root.active-sort ? Theme.on-accent : Theme.primary-foreground;
                             font-size: 0.9 * root.unit;
                             font-weight: sort-label == root.active-sort ? 700 : 500;
                             horizontal-alignment: center;

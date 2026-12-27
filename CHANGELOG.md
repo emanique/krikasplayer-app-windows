@@ -1,6 +1,15 @@
 # Changelog
 
-This file records notable changes to Stremio Native relative to the initial source snapshot.
+This file records notable changes to KriKas Player (formerly Stremio Native) relative to the initial source snapshot.
+
+## 1.2.0 - 2026-12-27
+
+The app is now called KriKas Player. The account, the settings and the downloads stay as they are.
+
+- New name, logo and icon, and a new address for updates: https://github.com/emanique/krikasplayer-app-windows
+- New look: side menu with names, a stage with the featured films in Home, and details with the sources beside the picture.
+- New default theme, KriKas. A theme that was already chosen stays; it can be changed in Settings. The seasonal themes are gone.
+- The profile pictures come with the app.
 
 ## 1.1.4 - 2026-12-26
 

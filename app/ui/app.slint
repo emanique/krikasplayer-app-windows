@@ -45,6 +45,7 @@ import { AppDebugMenu, DebugPageOption, DebugStateOption } from "components/app_
 
 import { Fonts } from "imported_fonts.slint";
 import "./assets/fonts/PlusJakartaSans.ttf";
+import "./assets/fonts/Rubik.ttf";
 
 export struct PluginAction {
     id: string,
@@ -103,8 +104,8 @@ export { CrashDialog } from "crash_dialog.slint";
 
 export component AppTray inherits SystemTrayIcon {
     icon: @image-url("assets/images/app_icon.png");
-    title: "Stremio Native";
-    tooltip: "Stremio Native";
+    title: "KriKas Player";
+    tooltip: "KriKas Player";
 
     in property <string> version: "";
     in property <int> update-state: 0;
@@ -123,13 +124,13 @@ export component AppTray inherits SystemTrayIcon {
 
     Menu {
         MenuItem {
-            title: "Stremio Native";
+            title: "KriKas Player";
             icon: @image-url("assets/images/app_icon.png");
             enabled: false;
         }
         MenuSeparator { }
         MenuItem {
-            title: @tr("Open Stremio Native");
+            title: @tr("Open KriKas Player");
             activated => { root.open-window(); }
         }
         MenuItem {
@@ -149,7 +150,7 @@ export component AppTray inherits SystemTrayIcon {
                 : (root.update-state == 2
                     ? @tr("Update available") + ": v" + root.update-version
                     : (root.update-state == 3
-                        ? @tr("Stremio Native is up to date")
+                        ? @tr("KriKas Player is up to date")
                         : (root.update-state == 4
                             ? @tr("Update check failed")
                             : @tr("Current version") + ": v" + root.update-version))));
@@ -178,7 +179,7 @@ export component AppTray inherits SystemTrayIcon {
 }
 
 export component MainWindow inherits Window {
-    title: "Stremio Native";
+    title: "KriKas Player";
     icon: @image-url("assets/images/app_icon.png");
     preferred-width: 1280px;
     preferred-height: 720px;
@@ -190,6 +191,10 @@ export component MainWindow inherits Window {
     forward-focus: app-shortcuts;
     property <length> ui-unit: root.width >= 2800px ? 18px :
         (root.width >= 2200px ? 16px : (root.width >= 1600px ? 15px : 14px));
+    // The side menu shows the names beside the icons where there is room for it.
+    // media_grid_metrics() in models/mod.rs counts with the same widths.
+    property <bool> wide-menu: root.width > 80 * root.ui-unit;
+    property <length> menu-width: root.wide-menu ? 14 * root.ui-unit : 6.5 * root.ui-unit;
     in-out property <bool> profile-menu-open: false;
     in-out property <bool> profile-picker-open: false;
     in-out property <string> profile-picker-pin-id: "";
@@ -763,7 +768,7 @@ export component MainWindow inherits Window {
     in-out property <string> settings-sc-busy: "";
     in-out property <string> settings-sc-upload-film: "";
     in-out property <string> settings-sc-upload-subs: "";
-    in-out property <string> settings-interface-theme: "Blueberry";
+    in-out property <string> settings-interface-theme: "KriKas";
     in-out property <[string]> settings-interface-theme-options: [];
     callback settings-change-interface-theme(string);
 
@@ -1314,39 +1319,36 @@ export component MainWindow inherits Window {
 
                     // Left Block: Logo symbol
                     Rectangle {
-                        width: Theme.vertical-nav-bar-size;
+                        width: root.menu-width;
                         height: Theme.horizontal-nav-bar-size;
                         
                         Image {
                             source: @image-url("assets/images/stremio_symbol.png");
-                            width: 2.5 * root.ui-unit;
-                            height: 2.5 * root.ui-unit;
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                            opacity: 0.9;
+                            width: 3.3 * root.ui-unit;
+                            height: 3.3 * root.ui-unit;
+                            x: root.wide-menu ? 1.8 * root.ui-unit : (parent.width - self.width) / 2;
+                            y: 1.5 * root.ui-unit;
+                            image-fit: contain;
                         }
 
-                        // Drawn outside the logo cell, so that the search bar stays centered.
-                        if root.width > 62 * root.ui-unit : VerticalLayout {
-                            x: parent.width - 1.25 * root.ui-unit;
-                            height: parent.height;
+                        if root.wide-menu : VerticalLayout {
+                            x: 5.7 * root.ui-unit;
+                            y: 1.5 * root.ui-unit;
+                            height: 3.3 * root.ui-unit;
                             width: self.preferred-width;
                             alignment: center;
 
                             Text {
-                                text: "Stremio Native";
+                                text: "KriKas";
                                 color: Theme.text-primary;
-                                font-size: 1.2 * root.ui-unit;
-                                font-weight: 500;
+                                font-size: 1.35 * root.ui-unit;
+                                font-weight: 700;
                             }
-
                             Text {
-                                text: "by KriKas";
-                                color: Theme.text-primary;
-                                opacity: 0.6;
-                                font-size: 0.8 * root.ui-unit;
+                                text: "Player";
+                                color: Theme.primary-accent;
+                                font-size: 0.95 * root.ui-unit;
+                                font-weight: 500;
                             }
                         }
                     }
@@ -1671,7 +1673,7 @@ export component MainWindow inherits Window {
 
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     Text {
-                        text: @tr("UPDATER_TITLE" => "A new version of Stremio Native is available");
+                        text: @tr("UPDATER_TITLE" => "A new version of KriKas Player is available");
                         color: Theme.background;
                         font-size: root.ui-unit;
                         font-weight: 700;
@@ -1705,6 +1707,8 @@ export component MainWindow inherits Window {
 
                 Sidebar {
                     unit: root.ui-unit;
+                    wide: root.wide-menu;
+                    top-extension: 5.5 * root.ui-unit;
                     visible: !root.effective-show-details
                         && (root.home-layout-preset == "Side Rail" || root.home-layout-preset == "Classic Home");
                     active-tab: root.effective-active-tab;
@@ -2955,7 +2959,7 @@ export component MainWindow inherits Window {
             z: 2000;
             unit: root.ui-unit;
             open: root.update-dialog-open;
-            title: @tr("UPDATER_TITLE" => "A new version of Stremio Native is available");
+            title: @tr("UPDATER_TITLE" => "A new version of KriKas Player is available");
             dialog-width: 42 * root.ui-unit;
             dialog-height: 34 * root.ui-unit;
             actions: [
@@ -2999,7 +3003,7 @@ export component MainWindow inherits Window {
                 spacing: root.ui-unit;
 
                 Text {
-                    text: @tr("Stremio Native v{} is ready to install", root.update-dialog-version);
+                    text: @tr("KriKas Player v{} is ready to install", root.update-dialog-version);
                     color: Theme.text-primary;
                     font-size: 1.15 * root.ui-unit;
                     font-weight: 700;
@@ -3027,7 +3031,7 @@ export component MainWindow inherits Window {
 
                 if (root.update-dialog-status-state != 0) : Text {
                     text: root.update-dialog-status-state == 1
-                        ? @tr("Downloading Stremio Native v{}…", root.update-dialog-version)
+                        ? @tr("Downloading KriKas Player v{}…", root.update-dialog-version)
                         : (root.update-dialog-status-state == 2
                             ? @tr("Could not open the GitHub release page.")
                             : @tr("The update could not be downloaded or launched."));
@@ -3108,7 +3112,7 @@ export component MainWindow inherits Window {
     }
 
     if (root.debug-preview-enabled) : AppDebugMenu {
-        x: root.debug-menu-open ? root.ui-unit : (root.effective-show-player ? root.ui-unit : (Theme.vertical-nav-bar-size - self.width) / 2);
+        x: root.debug-menu-open ? root.ui-unit : (root.effective-show-player ? root.ui-unit : (root.menu-width - self.width) / 2);
         y: root.effective-show-player ? 4.5 * root.ui-unit : parent.height - self.height - root.ui-unit;
         unit: root.ui-unit;
         pages: root.debug-pages;

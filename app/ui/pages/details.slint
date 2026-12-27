@@ -146,13 +146,19 @@ export component DetailsPage inherits Rectangle {
         source: root.background-image;
         image-fit: cover;
         horizontal-alignment: right;
-        opacity: 0.3;
+        opacity: 0.85;
     }
 
+    // The picture stays in sight at the right, above the text.
     Rectangle {
         width: parent.width;
         height: parent.height;
-        background: Theme.background.with-alpha(0.18);
+        background: @linear-gradient(90deg, Theme.background 0%, Theme.background.with-alpha(0.75) 35%, Theme.background.with-alpha(0.12) 100%);
+    }
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: @linear-gradient(180deg, Theme.background.with-alpha(0.1) 0%, Theme.background.with-alpha(0.2) 28%, Theme.background.with-alpha(0.88) 66%, Theme.background 100%);
     }
 
     // Navigation must remain available while metadata or streams are loading.
@@ -171,7 +177,7 @@ export component DetailsPage inherits Rectangle {
 
     if (root.loading) : Rectangle {
         MetaPreviewPlaceholder {
-            x: 4 * root.unit;
+            x: root.drawer-width + 4 * root.unit;
             y: 8 * root.unit;
             width: parent.width - root.drawer-width - 8 * root.unit;
             height: parent.height - 10 * root.unit;
@@ -179,11 +185,14 @@ export component DetailsPage inherits Rectangle {
         }
 
         Rectangle {
-            x: parent.width - root.drawer-width;
-            y: 6 * root.unit;
+            x: root.unit;
+            y: 5.5 * root.unit;
             width: root.drawer-width;
-            height: parent.height - 6 * root.unit;
-            border-radius: Theme.border-radius;
+            height: parent.height - 6.5 * root.unit;
+            border-top-left-radius: 2.2 * root.unit;
+            border-top-right-radius: 0.7 * root.unit;
+            border-bottom-right-radius: 2.2 * root.unit;
+            border-bottom-left-radius: 0.7 * root.unit;
             background: Theme.drawer-background;
 
             VerticalLayout {
@@ -208,18 +217,19 @@ export component DetailsPage inherits Rectangle {
     }
 
     if (!root.loading) : Rectangle {
-        x: 0px;
-        width: parent.width - root.drawer-width;
+        x: root.drawer-width + root.unit;
+        width: parent.width - root.drawer-width - root.unit;
         height: parent.height;
         background: transparent;
         clip: true;
 
         MetaPreview {
-            x: 4 * root.unit;
+            x: 3 * root.unit;
             y: 5.5 * root.unit;
-            width: parent.width - 8 * root.unit;
+            width: min(60 * root.unit, parent.width - 6 * root.unit);
             height: parent.height - 7.5 * root.unit;
             unit: root.unit;
+            at-bottom: true;
             name: root.item-title;
             logo: root.logo;
             runtime: root.runtime;
@@ -248,7 +258,7 @@ export component DetailsPage inherits Rectangle {
     }
 
     if (!root.loading && root.enrichment-summary != "") : ButtonSurface {
-        x: 4 * root.unit;
+        x: root.drawer-width + 4 * root.unit;
         y: parent.height - 3.5 * root.unit;
         width: parent.width - root.drawer-width - 8 * root.unit;
         height: 2.5 * root.unit;
@@ -274,16 +284,18 @@ export component DetailsPage inherits Rectangle {
 
     // `.videos-list, .streams-list { flex: 0 0 30rem; align-self: stretch }` —
     // the web panel is a fixed-width column pinned to the full height of the
-    // content row, never sized to its own content. It sits flush against the
-    // right edge, so only the left corners are rounded.
+    // content row, never sized to its own content. Here it is a loose panel at
+    // the left, as the menu.
     if (!root.loading) : Rectangle {
-        x: parent.width - root.drawer-width;
-        y: 6 * root.unit;
+        x: root.unit;
+        y: 5.5 * root.unit;
         width: root.drawer-width;
-        height: parent.height - 6 * root.unit;
-        border-top-left-radius: Theme.border-radius;
-        border-bottom-left-radius: Theme.border-radius;
-        background: Theme.drawer-background;
+        height: parent.height - 6.5 * root.unit;
+        border-top-left-radius: 2.2 * root.unit;
+        border-top-right-radius: 0.7 * root.unit;
+        border-bottom-right-radius: 2.2 * root.unit;
+        border-bottom-left-radius: 0.7 * root.unit;
+        background: Theme.modal-color.with-alpha(0.88);
         clip: true;
 
         // Base inset is the web's 1rem, shared by `.videos-container`,

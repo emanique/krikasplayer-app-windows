@@ -28,7 +28,7 @@ use souvlaki::{
 
 use crate::MainWindow;
 
-const DISPLAY_NAME: &str = "Stremio Native";
+const DISPLAY_NAME: &str = "KriKas Player";
 const DBUS_NAME: &str = "stremio_native";
 const WAKE_REVERSE_DOMAIN: &str = "com.stremio.native";
 
@@ -325,7 +325,7 @@ impl Worker {
             };
             let result = controls.set_metadata(MediaMetadata {
                 title: Some(title),
-                artist: Some("Stremio Native"),
+                artist: Some("KriKas Player"),
                 cover_url,
                 duration: duration_opt,
                 ..MediaMetadata::default()
@@ -335,7 +335,7 @@ impl Worker {
                 if cover_url.is_some() {
                     let fallback_result = controls.set_metadata(MediaMetadata {
                         title: Some(title),
-                        artist: Some("Stremio Native"),
+                        artist: Some("KriKas Player"),
                         cover_url: None,
                         duration: duration_opt,
                         ..MediaMetadata::default()

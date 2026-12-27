@@ -74,16 +74,29 @@ export component MetaRow inherits Rectangle {
         height: 2.75 * root.unit;
         background: transparent;
 
-        Text {
+        // The play sign of the logo.
+        Path {
             x: root.unit;
+            y: (parent.height - self.height) / 2;
+            width: 0.75 * root.unit;
+            height: 0.95 * root.unit;
+            visible: root.title != "";
+            viewbox-width: 8;
+            viewbox-height: 10;
+            commands: "M 0 0 L 8 5 L 0 10 Z";
+            fill: Theme.accent-gradient;
+        }
+
+        Text {
+            x: 2.4 * root.unit;
             y: 0px;
-            width: parent.width - 2 * root.unit
+            width: parent.width - 3.4 * root.unit
                 - (root.show-see-all ? 12 * root.unit : 0px);
             height: parent.height;
             text: root.title;
             color: Theme.primary-foreground;
-            font-size: 1.6 * root.unit;
-            font-weight: 500;
+            font-size: 1.45 * root.unit;
+            font-weight: 600;
             vertical-alignment: center;
             overflow: elide;
         }

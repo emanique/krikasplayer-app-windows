@@ -1,25 +1,25 @@
 <p align="center">
-  <img src=".github/readme/banner.png" alt="Stremio Native Windows App" width="100%">
+  <img src=".github/readme/banner.png" alt="KriKas Player Windows App" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/emanique/stremio-native-app-windows/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/emanique/stremio-native-app-windows?style=for-the-badge&label=version&color=1d4ed8"></a>
+  <a href="https://github.com/emanique/krikasplayer-app-windows/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/emanique/krikasplayer-app-windows?style=for-the-badge&label=version&color=1d4ed8"></a>
   <img alt="Windows 10 · 11" src="https://img.shields.io/badge/Windows-10_%C2%B7_11-334155?style=for-the-badge">
   <img alt="Rust Slint + libmpv" src="https://img.shields.io/badge/Rust-Slint_%2B_libmpv-334155?style=for-the-badge&logo=rust&logoColor=white">
   <img alt="Licence GPL-3.0" src="https://img.shields.io/badge/Licence-GPL--3.0-334155?style=for-the-badge">
 </p>
 
 <p align="center">
-  <a href="https://github.com/emanique/stremio-native-central-server">🟣 Central Server</a> ·
+  <a href="https://github.com/emanique/krikasplayer-central-server">🟣 Central Server</a> ·
   <b>🔵 Windows App</b> ·
-  <a href="https://github.com/emanique/stremio-native-app-android">🟢 Android App</a> ·
-  <a href="https://github.com/emanique/stremio-native-app-androidtv">🩷 Android TV App</a> ·
+  <a href="https://github.com/emanique/krikasplayer-app-android">🟢 Android App</a> ·
+  <a href="https://github.com/emanique/krikasplayer-app-androidtv">🩷 Android TV App</a> ·
   <a href="https://github.com/emanique/stremio-native-local-server">🟠 Local Server</a>
 </p>
 
-**A native Stremio client for Windows**, written in Rust with Slint and libmpv, with its own streaming server inside.
+**A native player for Windows, compatible with Stremio accounts and add-ons**, written in Rust with Slint and libmpv, with its own streaming server inside.
 
-> **🇵🇹 Português:** app Windows nativa para o Stremio, com servidor próprio incluído. Também funciona com o servidor central na rede de casa. Descarregue o instalador, abra a app e inicie sessão; em Settings → Streaming pode procurar o servidor central na rede, e os addons dele (MyPlaylist, Central Subtitle e IPTV) instalam-se sozinhos.
+> **🇵🇹 Português:** app Windows nativa, compatível com contas e addons da Stremio, com servidor próprio incluído. Também funciona com o servidor central na rede de casa. Descarregue o instalador, abra a app e inicie sessão; em Settings → Streaming pode procurar o servidor central na rede, e os addons dele (MyPlaylist, Central Subtitle e IPTV) instalam-se sozinhos.
 
 ## ✨ Features
 
@@ -38,7 +38,7 @@
 
 ## 🧰 Add-ons that come with the server
 
-The central server brings its own Stremio add-ons. The apps and the web player ask it which ones it has and install them by themselves: there is no address to copy. They sit beside the add-ons of your account, which stay as they are.
+The central server brings its own add-ons, in the format of Stremio. The apps and the web player ask it which ones it has and install them by themselves: there is no address to copy. They sit beside the add-ons of your account, which stay as they are.
 
 | Add-on | What it gives you | Where it shows up |
 | --- | --- | --- |
@@ -60,9 +60,9 @@ No channels or lists are included: a new installation starts empty.
 
 </details>
 
-## 🧩 The Stremio Native ecosystem
+## 🧩 The KriKas Player ecosystem
 
-Five repositories, one system. Each app works alone with the server it has inside, or together with the central server of the house. The highlighted box is this repository.
+Five repositories, one system. The shared engine keeps its old name, Stremio Native Local Server. Each app works alone with the server it has inside, or together with the central server of the house. The highlighted box is this repository.
 
 ```mermaid
 flowchart TB
@@ -93,10 +93,10 @@ Solid lines are used while you watch; dotted lines are code shared when each pro
 
 | Repository | What it does |
 | --- | --- |
-| 🟣 [Central Server](https://github.com/emanique/stremio-native-central-server) | Keeps the films on one computer and serves them to the whole house, with a web player for any browser |
+| 🟣 [Central Server](https://github.com/emanique/krikasplayer-central-server) | Keeps the films on one computer and serves them to the whole house, with a web player for any browser |
 | 🔵 **Windows App** (this one) | Desktop app for Windows 10 and 11 |
-| 🟢 [Android App](https://github.com/emanique/stremio-native-app-android) | App for phones and tablets |
-| 🩷 [Android TV App](https://github.com/emanique/stremio-native-app-androidtv) | App for TVs and TV boxes, used with the remote control |
+| 🟢 [Android App](https://github.com/emanique/krikasplayer-app-android) | App for phones and tablets |
+| 🩷 [Android TV App](https://github.com/emanique/krikasplayer-app-androidtv) | App for TVs and TV boxes, used with the remote control |
 | 🟠 [Local Server](https://github.com/emanique/stremio-native-local-server) | The streaming engine: inside the three apps, and the base of the central server |
 
 ### What each screen can do
@@ -119,18 +119,22 @@ Solid lines are used while you watch; dotted lines are code shared when each pro
 
 You need Windows 10 or 11, 64 bits, a processor with AVX2 (Intel from 2013, AMD from 2015 onwards) and a graphics card with OpenGL 3.3.
 
-1. Download `StremioNativeSetup-v…-x64.exe` from [Releases](https://github.com/emanique/stremio-native-app-windows/releases/latest).
+1. Download `KriKasPlayerSetup-v…-x64.exe` from [Releases](https://github.com/emanique/krikasplayer-app-windows/releases/latest).
 2. Run it. No administrator rights are needed.
 3. Sign in with your Stremio account.
 
 > [!NOTE]
 > The installer is not signed, so Windows SmartScreen asks for confirmation. After that the app finds new versions by itself.
 
+## 🔁 Coming from Stremio Native
+
+KriKas Player is the new name of Stremio Native. The installed app updates itself to this one and keeps the account, the settings and the downloads. The shortcut keeps its old name until you run the new installer once.
+
 ## 🔗 Use it with the central server
 
 A new installation uses the server inside the app, so there is nothing to set up. To share one library between all your screens:
 
-1. Install the [Central Server](https://github.com/emanique/stremio-native-central-server) on a computer that stays on.
+1. Install the [Central Server](https://github.com/emanique/krikasplayer-central-server) on a computer that stays on.
 2. In the app, open **Settings → Streaming** and press **Search**, or type the address.
 3. Choose the server that was found. The one inside the app then stays off.
 
@@ -139,8 +143,8 @@ A new installation uses the server inside the app, so there is nothing to set up
 Needs Visual Studio 2022 Build Tools (C++), LLVM (`libclang`), [vcpkg](https://github.com/microsoft/vcpkg) and Inno Setup 6. Rust is chosen by `rust-toolchain.toml`. The exact steps are in [`.github/workflows/release.yml`](.github/workflows/release.yml).
 
 ```powershell
-git clone --recurse-submodules https://github.com/emanique/stremio-native-app-windows
-cd stremio-native-app-windows
+git clone --recurse-submodules https://github.com/emanique/krikasplayer-app-windows
+cd krikasplayer-app-windows
 vcpkg install --triplet x64-windows-v3-static-md-release --overlay-triplets triplets --overlay-ports vcpkg-overlays --x-install-root vcpkg_installed
 setup\create_setup.cmd
 ```
@@ -164,4 +168,4 @@ The app is under the [GPL-3.0](LICENSE); `core/` is under the MIT licence, in it
 
 ---
 
-<p align="center"><sub>Community project, not affiliated with or endorsed by Stremio.</sub></p>
+<p align="center"><sub>Independent community project, compatible with Stremio but not affiliated with or endorsed by it. Stremio is a trademark of its owner.</sub></p>

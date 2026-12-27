@@ -85,7 +85,7 @@ component DayCell inherits Rectangle {
 
         Text {
             text: root.cell.day;
-            color: Theme.text-primary;
+            color: root.cell.today ? Theme.on-accent : Theme.text-primary;
             font-size: root.unit;
             font-weight: 500;
             horizontal-alignment: center;

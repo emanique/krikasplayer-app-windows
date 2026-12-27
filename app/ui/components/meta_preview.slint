@@ -16,9 +16,12 @@ export component MetaActionButton inherits ButtonSurface {
     width: root.tooltip ? 4 * root.unit
         : max(4 * root.unit, label-measure.preferred-width + 6.75 * root.unit);
     height: 4 * root.unit;
-    border-radius: self.height / 2;
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
     background: root.emphasized
-        ? (root.has-hover ? transparent : Theme.secondary-accent)
+        ? (root.has-hover ? transparent : Theme.accent-gradient)
         : (root.has-hover || root.has-focus ? transparent : Theme.overlay-color);
     border-width: root.has-hover || root.has-focus ? Theme.focus-outline-size : 0px;
     border-color: root.emphasized ? Theme.secondary-accent : Theme.primary-foreground;
@@ -39,7 +42,7 @@ export component MetaActionButton inherits ButtonSurface {
         width: 1.75 * root.unit;
         height: 1.75 * root.unit;
         source: root.icon-source;
-        colorize: Theme.primary-foreground;
+        colorize: root.emphasized && !root.has-hover ? Theme.on-accent : Theme.primary-foreground;
         opacity: 0.9;
         image-fit: contain;
     }
@@ -49,7 +52,7 @@ export component MetaActionButton inherits ButtonSurface {
         width: parent.width - 6.75 * root.unit;
         height: parent.height;
         text: root.label;
-        color: Theme.primary-foreground;
+        color: root.emphasized && !root.has-hover ? Theme.on-accent : Theme.primary-foreground;
         opacity: 0.9;
         font-size: root.unit;
         font-weight: 500;
@@ -220,6 +223,8 @@ export component MetaLinks inherits Rectangle {
 export component MetaPreview inherits Rectangle {
     in property <length> unit: Theme.root-font-size;
     in property <bool> compact: false;
+    // Text that does not fill the space stays at the bottom, over the picture.
+    in property <bool> at-bottom: false;
     in property <string> name: "";
     in property <image> logo;
     in property <bool> has-logo: root.logo.width > 0;
@@ -276,15 +281,16 @@ export component MetaPreview inherits Rectangle {
     }
 
     info-scroll := ScrollView {
+        property <length> room: max(0px, root.height - root.actions-height);
         x: 0px;
-        y: 0px;
+        y: root.at-bottom ? max(0px, self.room - info.preferred-height) : 0px;
         width: parent.width;
-        height: max(0px, parent.height - root.actions-height);
+        height: self.room - self.y;
         viewport-width: parent.width;
         horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
         vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
 
-        VerticalLayout {
+        info := VerticalLayout {
             width: parent.width;
             spacing: root.unit;
 
@@ -304,9 +310,9 @@ export component MetaPreview inherits Rectangle {
                     height: parent.height;
                     text: root.name;
                     color: Theme.surface-light-90;
-                    font-size: 1.7 * root.unit;
-                    font-weight: 500;
-                    vertical-alignment: center;
+                    font-size: root.compact ? 1.7 * root.unit : 2.8 * root.unit;
+                    font-weight: 700;
+                    vertical-alignment: root.compact ? center : bottom;
                     wrap: word-wrap;
                     overflow: elide;
                 }

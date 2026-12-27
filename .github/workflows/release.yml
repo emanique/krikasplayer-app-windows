@@ -87,7 +87,7 @@ jobs:
         with:
           name: windows
           path: |
-            artifacts/StremioNativeSetup-v*-x64.exe
+            artifacts/KriKasPlayerSetup-v*-x64.exe
             artifacts/stremio-native-v*-x86_64-pc-windows-msvc.zip
           if-no-files-found: error
           retention-days: 1
@@ -98,6 +98,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           awk -v v="## $VERSION " 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > notes.md
-          (cd artifacts && sha256sum StremioNativeSetup-* stremio-native-* > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" --latest --title "Stremio Native $VERSION" --notes-file notes.md \
-            artifacts/StremioNativeSetup-* artifacts/stremio-native-* artifacts/SHA256SUMS.txt
+          (cd artifacts && sha256sum KriKasPlayerSetup-* stremio-native-* > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" --latest --title "KriKas Player $VERSION" --notes-file notes.md \
+            artifacts/KriKasPlayerSetup-* artifacts/stremio-native-* artifacts/SHA256SUMS.txt

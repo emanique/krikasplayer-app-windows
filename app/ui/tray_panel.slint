@@ -72,7 +72,7 @@ export component TrayPanel inherits Window {
     callback quit();
     callback dismiss();
 
-    title: "Stremio Native";
+    title: "KriKas Player";
     width: root.panel-width;
     height: root.panel-height;
     background: Theme.background;
@@ -121,16 +121,10 @@ export component TrayPanel inherits Window {
                         horizontal-stretch: 1;
 
                         Text {
-                            text: "Stremio Native";
+                            text: "KriKas Player";
                             color: Theme.primary-foreground;
                             font-size: 13px;
                             font-weight: 700;
-                        }
-
-                        Text {
-                            text: "by KriKas";
-                            color: Theme.text-secondary;
-                            font-size: 10px;
                         }
 
                         HorizontalLayout {
@@ -195,7 +189,7 @@ export component TrayPanel inherits Window {
 
                 TrayMenuItem {
                     icon: @image-url("assets/images/icons/play.svg");
-                    label: @tr("Open Stremio Native");
+                    label: @tr("Open KriKas Player");
                     clicked => { root.open-window(); }
                 }
 
@@ -231,7 +225,7 @@ export component TrayPanel inherits Window {
                             : (root.update-state == 2
                                 ? @tr("Update available") + ": v" + root.update-version
                                 : (root.update-state == 3
-                                    ? @tr("Stremio Native is up to date")
+                                    ? @tr("KriKas Player is up to date")
                                     : (root.update-state == 4
                                         ? @tr("Update check failed")
                                         : @tr("Current version") + ": v" + root.update-version))));
@@ -271,7 +265,7 @@ export component TrayPanel inherits Window {
                 TrayMenuItem {
                     icon: @image-url("assets/images/icons/exit.svg");
                     icon-color: Theme.danger;
-                    label: @tr("Quit Stremio Native");
+                    label: @tr("Quit KriKas Player");
                     label-color: Theme.danger;
                     clicked => { root.quit(); }
                 }

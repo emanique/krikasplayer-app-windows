@@ -15,7 +15,30 @@ const MASTER_KEY_SETTING: &str = "account_profiles_master_key";
 pub const AVATAR_COUNT: i32 = 12;
 
 pub fn avatar_url(index: i32) -> String {
-    format!("https://www.stremio.com/images/avatars/avatar-{index}.png")
+    format!("{BUNDLED_AVATAR}{index}.png")
+}
+
+/// The pictures that a profile can have come with the app; the account keeps only
+/// their number, so the web player and the other apps show the same one.
+const BUNDLED_AVATAR: &str = "krikas-avatar-";
+const AVATARS: [&[u8]; AVATAR_COUNT as usize] = [
+    include_bytes!("../assets/avatars/avatar-0.png"),
+    include_bytes!("../assets/avatars/avatar-1.png"),
+    include_bytes!("../assets/avatars/avatar-2.png"),
+    include_bytes!("../assets/avatars/avatar-3.png"),
+    include_bytes!("../assets/avatars/avatar-4.png"),
+    include_bytes!("../assets/avatars/avatar-5.png"),
+    include_bytes!("../assets/avatars/avatar-6.png"),
+    include_bytes!("../assets/avatars/avatar-7.png"),
+    include_bytes!("../assets/avatars/avatar-8.png"),
+    include_bytes!("../assets/avatars/avatar-9.png"),
+    include_bytes!("../assets/avatars/avatar-10.png"),
+    include_bytes!("../assets/avatars/avatar-11.png"),
+];
+
+fn bundled_avatar(url: &str) -> Option<&'static [u8]> {
+    let index: usize = url.strip_prefix(BUNDLED_AVATAR)?.strip_suffix(".png")?.parse().ok()?;
+    AVATARS.get(index).copied()
 }
 
 pub fn gravatar_url(hash: &str) -> String {
@@ -316,6 +339,10 @@ pub async fn cached_image(url: &str) -> Option<std::path::PathBuf> {
     let ext = if url.contains(".png") { "png" } else { "jpg" };
     let path = dir.join(format!("{}.{ext}", &name[name.len().saturating_sub(80)..]));
     if tokio::fs::metadata(&path).await.is_ok() {
+        return Some(path);
+    }
+    if let Some(bytes) = bundled_avatar(url) {
+        tokio::fs::write(&path, bytes).await.ok()?;
         return Some(path);
     }
     let bytes = client().get(url).send().await.ok()?.error_for_status().ok()?.bytes().await.ok()?;

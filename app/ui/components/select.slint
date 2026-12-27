@@ -22,7 +22,10 @@ export component SelectField inherits Rectangle {
 
     width: root.field-width;
     height: 2.75 * root.unit;
-    border-radius: root.height / 2;
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
     background: root.surface-color;
     z: root.open ? 10000 : 0;
 
@@ -85,7 +88,10 @@ export component SelectField inherits Rectangle {
     label-button := ButtonSurface {
         width: parent.width;
         height: parent.height;
-        border-radius: parent.border-radius;
+        border-top-left-radius: Theme.button-round;
+        border-top-right-radius: Theme.button-short;
+        border-bottom-right-radius: Theme.button-round;
+        border-bottom-left-radius: Theme.button-short;
         enabled: root.enabled;
         accessible-name: root.value == "" ? translate-option(root.placeholder) : translate-option(root.value);
         clicked => {
@@ -242,14 +248,20 @@ export component SeasonSelectField inherits Rectangle {
     // 1.5u padding on each side, plus the 1.5u caret column and its 1u gap.
     width: max(root.field-width, season-label.preferred-width + 5.5 * root.unit);
     height: 2.75 * root.unit;
-    border-radius: root.height / 2;
+    border-top-left-radius: Theme.button-round;
+    border-top-right-radius: Theme.button-short;
+    border-bottom-right-radius: Theme.button-round;
+    border-bottom-left-radius: Theme.button-short;
     background: root.surface-color;
     z: 10000;
 
     label-button := ButtonSurface {
         width: parent.width;
         height: parent.height;
-        border-radius: parent.border-radius;
+        border-top-left-radius: Theme.button-round;
+        border-top-right-radius: Theme.button-short;
+        border-bottom-right-radius: Theme.button-round;
+        border-bottom-left-radius: Theme.button-short;
         enabled: root.enabled;
         accessible-name: root.value > 0 ? @tr("SEASON_NUMBER" => "Season {}", root.value) : @tr("SPECIAL" => "Special");
         clicked => {
