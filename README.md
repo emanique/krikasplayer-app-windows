@@ -48,14 +48,14 @@ The central server brings its own add-ons. The apps and the web player ask it wh
 | 📡 **IPTV** | The live channels of your own lists, with their programme guide | Discover, with one entry for each list and its groups as a filter |
 
 <details>
-<summary><b>📡 More about IPTV</b> (central server 1.0.9 or newer)</summary>
+<summary><b>📡 More about IPTV</b></summary>
 
 - **Your lists:** an M3U link, an M3U file or an Xtream account. The guide comes with the list, or from an XMLTV address of your choice.
 - **Your order:** hide groups or channels, rename them and put the favourites first.
 - **Private:** the address and the account stay on the server. The players only ever talk to it.
 - **One connection for each channel:** several people on the same channel count as one for the provider, and the connection closes soon after the last one leaves.
 - **Original quality:** the channel is only converted when the player cannot show it as it comes.
-- **Where to set it up:** in the web player, **Settings → Server Config → IPTV**. After that you can watch in all the apps, from Windows 1.1.4 and Android 1.3.5 on.
+- **Where to set it up:** in the web player, **Settings → Server Config → IPTV**. After that you can watch in all the apps.
 
 No channels or lists are included: a new installation starts empty.
 
@@ -107,7 +107,8 @@ Solid lines are used while you watch; dotted lines are code shared when each pro
 | Works without a central server | ✅ | ✅ | ✅ | |
 | Finds the central server on the network | ✅ | ✅ | ✅ | comes from it |
 | MyPlaylist: the films the server keeps, in every account | ✅ | ✅ | ✅ | ✅ |
-| Continue Watching uses the source the server already has | ✅ | ✅ | ✅ | ✅ |
+| Continue Watching: same source and same minute on any screen of the account | ✅ | ✅ | ✅ | ✅ |
+| Accounts and profiles kept by your own server | ✅ | ✅ | ✅ | ✅ |
 | Live TV with programme guide (IPTV) | ✅ | ✅ | ✅ | ✅ |
 | Installs the add-ons of the server by itself | ✅ | ✅ | ✅ | ✅ |
 | Server Config: dashboard, cache and settings | ✅ | ✅ | ✅ | ✅ |
@@ -121,11 +122,13 @@ Solid lines are used while you watch; dotted lines are code shared when each pro
 You need Windows 10 or 11, 64 bits, a processor with AVX2 (Intel from 2013, AMD from 2015 onwards) and a graphics card with OpenGL 3.3.
 
 1. Download `KriKasPlayerSetup-v…-x64.exe` from [Releases](https://github.com/emanique/krikasplayer-app-windows/releases/latest).
-2. Run it. No administrator rights are needed.
-3. Create your account in the app. It is kept in the server you chose, or on the computer itself: there is no outside service.
+2. Run it. The installer is not signed: if Windows SmartScreen shows a warning, choose **More info → Run anyway**. No administrator rights are needed.
+3. Tick what you want: a shortcut on the desktop, starting with Windows, or opening magnet links with the app. Then press **Install**.
+4. Open **KriKas Player** and create your account. It is kept in the server you chose, or on the computer itself: there is no outside service.
 
-> [!NOTE]
-> The installer is not signed, so Windows SmartScreen asks for confirmation. After that the app finds new versions by itself.
+### ⬆️ Update
+
+The app finds new versions by itself. You can also run the new installer over the old version. The account, the settings and the downloads stay. **Do not uninstall before updating.**
 
 ## 🔁 Coming from an older version
 
@@ -140,6 +143,30 @@ A new installation uses the server inside the app, so there is nothing to set up
 3. Choose the server that was found. The one inside the app then stays off. The app keeps the certificate of that server by itself, and warns you if it ever changes.
 
 When you change to another server, the app asks if you want to bring the library, the add-ons and the profiles. Nothing is deleted from the old one.
+
+## 🗑️ Uninstall
+
+1. Close the app.
+2. Open **Settings → Apps** (**Installed apps** on Windows 11), find **KriKas Player** and choose **Uninstall**.
+
+| What | After uninstalling |
+| --- | --- |
+| The app, the server inside it and the shortcuts | Removed |
+| Accounts, library, settings, cache and downloads **kept on this computer** | Stay, so that a new installation finds everything as it was. To delete them too, follow [Delete the data as well](docs/delete-data.md) |
+| Accounts and library **kept on a central server** | Stay on that server |
+
+<details>
+<summary><b>🇵🇹 Instalar e desinstalar, em português</b></summary>
+
+**Instalar:** descarregue `KriKasPlayerSetup-v…-x64.exe` em [Releases](https://github.com/emanique/krikasplayer-app-windows/releases/latest) e abra-o. Se o SmartScreen avisar, escolha **Mais informações → Executar mesmo assim**. Não precisa de ser administrador.
+
+**Actualizar:** a app encontra as versões novas sozinha. Não é preciso desinstalar a antiga.
+
+**Desinstalar:** feche a app e vá a **Definições → Aplicações**, **KriKas Player**, **Desinstalar**.
+
+As contas, a biblioteca, as definições e as transferências guardadas neste computador ficam, para o caso de voltar a instalar. Para as apagar também, siga [estes passos](docs/delete-data.md). O que está no servidor central fica lá.
+
+</details>
 
 ## 🛠️ Build
 
