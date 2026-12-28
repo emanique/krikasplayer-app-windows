@@ -21,9 +21,9 @@ export component SearchPage inherits Rectangle {
     callback hover-preview-dismissed();
 
     in property <length> unit: Theme.root-font-size;
-    property <int> visible-count: root.width > 2100px ? 9 :
-        (root.width > 1500px ? 8 : (root.width > 1200px ? 7 :
-        (root.width > 900px ? 6 : 4)));
+    property <int> visible-count: root.width > 2100px ? 12 :
+        (root.width > 1500px ? 10 : (root.width > 1200px ? 9 :
+        (root.width > 900px ? 8 : 5)));
     property <length> card-width: (root.width - 2 * root.unit) / root.visible-count;
     property <length> card-height: (root.card-width - 2 * root.unit) * 1.464 + 6 * root.unit;
 
@@ -85,7 +85,7 @@ export component SearchPage inherits Rectangle {
         for _catalog in [0, 1] : MetaRowPlaceholder {
             width: parent.width;
             unit: root.unit;
-            item-width: max(9 * root.unit, root.card-width - 2 * root.unit);
+            item-width: max(7 * root.unit, root.card-width - 2 * root.unit);
         }
     }
 
@@ -140,7 +140,7 @@ export component SearchPage inherits Rectangle {
                 height: parent.height;
                 unit: root.unit;
                 title: section.title;
-                item-width: max(9 * root.unit, root.card-width - 2 * root.unit);
+                item-width: max(7 * root.unit, root.card-width - 2 * root.unit);
             }
 
             if (!section.loading) : MediaCatalogRow {

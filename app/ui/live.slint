@@ -1,0 +1,171 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { ButtonSurface } from "components/button.slint";
+
+export struct LiveProgramme {
+    key: string,
+    // Only in the first programme of each day.
+    day: string,
+    time: string,
+    hours: string,
+    title: string,
+    description: string,
+    on: bool,
+    progress: float,
+}
+
+// The television channel in the player. See src/channel_guide.rs.
+export global Live {
+    in-out property <bool> is-channel: false;
+    in-out property <bool> loading: false;
+    in-out property <bool> guide-open: false;
+    // The programme on the screen, which is not the one on now after going back.
+    in-out property <string> title: "";
+    in-out property <string> hours: "";
+    in-out property <[LiveProgramme]> programmes: [];
+    in-out property <LiveProgramme> shown;
+    in-out property <bool> can-seek: false;
+    in-out property <int> delay: 0;
+    in-out property <string> delay-label: "";
+    callback choose(string);
+    callback go-live();
+}
+
+component ProgrammeProgress inherits Rectangle {
+    in property <float> progress;
+    height: 3px;
+    border-radius: 2px;
+    background: Theme.surface-light.with-alpha(0.2);
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: parent.width * root.progress;
+        background: Theme.accent-gradient;
+    }
+}
+
+export component LiveBadge inherits Rectangle {
+    in property <bool> at-edge;
+    width: label.preferred-width + 16px;
+    height: 22px;
+    border-radius: 5px;
+    background: root.at-edge ? #d92d20 : Theme.surface-light.with-alpha(0.2);
+    label := Text {
+        text: @tr("LIVE");
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 700;
+    }
+}
+
+export component GoLiveButton inherits ButtonSurface {
+    width: text.preferred-width + 28px;
+    height: 32px;
+    border-radius: self.height / 2;
+    background: self.has-hover ? Theme.surface-light.with-alpha(0.25) : Theme.surface-light.with-alpha(0.12);
+    accessible-label: text.text;
+    text := Text {
+        text: @tr("Go live");
+        color: Theme.text-primary;
+        font-size: 14px;
+        font-weight: 700;
+    }
+}
+
+// The schedule of the channel, over the right side of the video, which goes on.
+export component ChannelGuidePanel inherits Rectangle {
+    background: Theme.modal-background;
+    border-top-left-radius: Theme.border-radius;
+    border-bottom-left-radius: Theme.border-radius;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    clip: true;
+
+    // A click between the programmes does not close the guide.
+    TouchArea { }
+
+    if Live.programmes.length == 0: Text {
+        text: Live.loading ? @tr("Loading…") : @tr("No schedule");
+        color: Theme.text-secondary;
+        font-size: 15px;
+    }
+
+    if Live.programmes.length > 0: VerticalLayout {
+        padding: 20px;
+        padding-bottom: 0px;
+        spacing: 8px;
+
+        Text {
+            text: Live.shown.title;
+            color: Theme.text-primary;
+            font-size: 20px;
+            font-weight: 700;
+            wrap: word-wrap;
+        }
+        Text {
+            text: Live.shown.hours;
+            color: Theme.text-secondary;
+            font-size: 14px;
+        }
+        if Live.shown.on: ProgrammeProgress { progress: Live.shown.progress; }
+        if Live.shown.description != "": Text {
+            text: Live.shown.description;
+            color: Theme.text-primary;
+            opacity: 0.85;
+            font-size: 14px;
+            wrap: word-wrap;
+            overflow: elide;
+            max-height: 116px;
+        }
+        Rectangle { height: 1px; background: Theme.divider; }
+
+        ListView {
+            vertical-stretch: 1;
+            horizontal-scrollbar-policy: always-off;
+
+            for programme in Live.programmes: VerticalLayout {
+                width: parent.width;
+                if programme.day != "": Text {
+                    text: programme.day;
+                    height: 34px;
+                    color: Theme.accent;
+                    font-size: 14px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                ButtonSurface {
+                    height: 50px;
+                    border-radius: Theme.compact-radius;
+                    background: programme.key == Live.shown.key
+                        ? Theme.accent.with-alpha(0.3)
+                        : (self.has-hover ? Theme.overlay-hover : transparent);
+                    accessible-label: programme.time + " " + programme.title;
+                    clicked => { Live.choose(programme.key); }
+
+                    Text {
+                        x: 10px;
+                        width: 54px;
+                        text: programme.time;
+                        color: Theme.text-secondary;
+                        font-size: 14px;
+                    }
+                    Text {
+                        x: 66px;
+                        width: parent.width - 80px;
+                        text: programme.title;
+                        color: Theme.text-primary;
+                        font-size: 15px;
+                        font-weight: programme.on ? 700 : 500;
+                        overflow: elide;
+                    }
+                    if programme.on: ProgrammeProgress {
+                        x: 66px;
+                        y: parent.height - 9px;
+                        width: parent.width - 80px;
+                        progress: programme.progress;
+                    }
+                }
+            }
+        }
+    }
+}

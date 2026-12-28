@@ -7,7 +7,7 @@ export component SeeAllButton inherits ButtonSurface {
     in property <length> unit: Theme.root-font-size;
     in property <string> label: @tr("BUTTON_SEE_ALL" => "See All");
 
-    width: 7 * root.unit;
+    width: 8.5 * root.unit;
     height: 2.5 * root.unit;
     border-radius: self.height / 2;
     background: root.has-hover || root.has-focus ? Theme.overlay-color : transparent;
@@ -19,14 +19,14 @@ export component SeeAllButton inherits ButtonSurface {
     Rectangle {
         x: (parent.width - self.width) / 2;
         y: 0px;
-        width: 5.25 * root.unit;
+        width: 6.75 * root.unit;
         height: parent.height;
         background: transparent;
 
         text-label := Text {
             x: 0px;
             y: 0px;
-            width: 3.25 * root.unit;
+            width: 4.75 * root.unit;
             height: parent.height;
             text: root.label;
             color: Theme.primary-foreground;
@@ -37,7 +37,7 @@ export component SeeAllButton inherits ButtonSurface {
             overflow: elide;
         }
         Image {
-            x: 3.75 * root.unit;
+            x: 5.25 * root.unit;
             y: (parent.height - self.height) / 2;
             width: 1.5 * root.unit;
             height: 1.5 * root.unit;

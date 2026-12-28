@@ -38,8 +38,8 @@ impl SleepMode {
     pub fn label(self) -> String {
         match self {
             Self::After(duration) => format!("{} min", duration.as_secs() / 60),
-            Self::EndOfCurrent => "End of episode".to_owned(),
-            Self::EndOfNext => "End of next episode".to_owned(),
+            Self::EndOfCurrent => crate::i18n::tr("End of episode"),
+            Self::EndOfNext => crate::i18n::tr("End of next episode"),
         }
     }
 
@@ -212,7 +212,7 @@ fn clamp_i64_to_i32(value: i64) -> i32 {
 
 pub fn prepare_capture_directory() -> std::io::Result<PathBuf> {
     let preferred =
-        dirs::picture_dir().map(|pictures| pictures.join("Stremio Native").join("Captures"));
+        dirs::picture_dir().map(|pictures| pictures.join("KriKas Player").join("Captures"));
     let fallback = crate::paths::get().root().join("captures");
 
     if let Some(preferred) = preferred

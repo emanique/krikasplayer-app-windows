@@ -96,12 +96,13 @@ export component DiscoverPage inherits Rectangle {
     }
 
     in property <length> unit: Theme.root-font-size;
-    property <bool> preview-visible: root.has-preview && root.preview-title != "";
+    property <bool> preview-visible: root.has-preview && root.preview-title != "" && root.rows.length > 0;
     in-out property <bool> type-open: false;
     in-out property <bool> catalog-open: false;
     in-out property <bool> genre-open: false;
     in-out property <bool> all-filters-open: false;
-    property <length> preview-panel-width: 29 * root.unit;
+    // The filters need 52 units, so in a small window the panel is narrower.
+    property <length> preview-panel-width: clamp(root.width - 52 * root.unit, 20 * root.unit, 29 * root.unit);
     property <length> grid-width: catalog.width - 3 * root.unit;
     property <length> card-width: root.column-count > 0
         ? (root.grid-width - (root.column-count - 1) * 0.5 * root.unit) / root.column-count

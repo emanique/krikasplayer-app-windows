@@ -189,9 +189,7 @@ pub fn setup(
     ui.on_board_dismiss_server_warning({
         let ui_weak = ui_weak.clone();
         move || {
-            if let Err(error) = open::that("https://www.stremio.com/download-service") {
-                tracing::warn!(%error, "could not open the streaming-service download page");
-            }
+            tokio::spawn(crate::accounts::connect_again());
             if let Some(ui) = ui_weak.upgrade() {
                 ui.set_board_show_server_warning(false);
             }
@@ -283,19 +281,6 @@ pub fn sync(
     // 1. Sync Continue Watching
     let continue_watching_items: Vec<MediaCardItem> = {
         let _span = tracing::info_span!("sync_continue_watching").entered();
-        let saved_stream_keys = runtime
-            .model()
-            .ok()
-            .map(|model| {
-                model
-                    .ctx
-                    .streams
-                    .items
-                    .keys()
-                    .cloned()
-                    .collect::<std::collections::HashSet<_>>()
-            })
-            .unwrap_or_default();
         let mut items = Vec::with_capacity(continue_watching.items.len());
         for item in &continue_watching.items {
             let library_item = &item.library_item;
@@ -324,16 +309,8 @@ pub fn sync(
                 show_progress: prog > 0.0,
                 progress_value: (prog / 100.0).clamp(0.0, 1.0) as f32,
                 new_videos: i32::try_from(item.notifications.min(99)).unwrap_or(99),
-                can_play: library_item
-                    .state
-                    .video_id
-                    .as_ref()
-                    .is_some_and(|video_id| {
-                        saved_stream_keys.contains(&StreamsItemKey {
-                            meta_id: library_item.id.clone(),
-                            video_id: video_id.clone(),
-                        })
-                    }),
+                // What was started on another device opens too: the account knows its source.
+                can_play: library_item.state.video_id.is_some(),
             });
         }
         items
@@ -352,7 +329,7 @@ pub fn sync(
         board_sections.extend(featured_section(board));
         if has_continue_watching {
             board_sections.push(BoardSection {
-                title: "Continue watching".into(),
+                title: crate::i18n::tr("Continue watching").into(),
                 r_type: "".into(),
                 catalog_id: "".into(),
                 addon_base: "".into(),
@@ -482,7 +459,10 @@ fn section_data_fingerprint(section: &BoardSection) -> SyncFingerprint {
             fp.str(item.title.as_str());
             fp.str(item.poster_url.as_str());
             fp.str(item.description.as_str());
+            fp.str(item.video_id.as_str());
             fp.bool(item.show_progress);
+            fp.u64(u64::from(item.progress_value.to_bits()));
+            fp.bool(item.can_play);
             fp.usize(item.new_videos.max(0) as usize);
         }
     }

@@ -189,7 +189,7 @@ fn client() -> &'static reqwest::Client {
                 .expect("valid Accept"),
         );
 
-        reqwest::Client::builder()
+        core_env::servers::client_builder()
             .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
             .default_headers(headers)
             .timeout(Duration::from_secs(20))
@@ -742,6 +742,7 @@ mod tests {
 
     #[test]
     fn cache_path_is_stable_and_sharded() {
+        let _ = crate::paths::initialize_at(std::env::temp_dir().join("krikasplayer-tests"));
         let first = cache_path("https://example.com/poster.jpg");
         let second = cache_path("https://example.com/poster.jpg");
         assert_eq!(first, second);

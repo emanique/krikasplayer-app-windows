@@ -8,7 +8,9 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 mod actor;
+mod address;
 mod ffi;
+mod live;
 mod preview;
 mod render;
 mod spatial_audio;
@@ -19,7 +21,9 @@ pub use actor::{
     PlaybackController, PlaybackEvent, PlaybackRuntime, PlaybackState, PlayerConfig,
     SpatialAudioMode, SubtitleTrack,
 };
+pub use address::{Replacement, replace_addresses};
 pub use ffi::{ApiVersion, HEADER_CLIENT_API_VERSION, MpvError};
+pub use live::LiveWindow;
 pub use preview::{
     PreviewConfig, PreviewController, PreviewEvent, PreviewFrame, PreviewRuntime, PreviewSource,
     PreviewUnavailableReason,

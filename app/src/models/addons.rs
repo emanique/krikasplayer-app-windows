@@ -1,4 +1,5 @@
 use crate::models::pagination::{PaginationIdentity, PaginationScope, gate as pagination_gate};
+use crate::i18n::type_name;
 use crate::models::{Fingerprint, SyncFingerprint, sync_fingerprint_changed};
 use crate::{
     AddonItem, AppModel, AppModelField, MainWindow, NavigationController, NavigationIntent,
@@ -98,34 +99,18 @@ fn hash_addon(fingerprint: &mut Fingerprint, descriptor: &Descriptor, installed:
 fn addon_types_label(descriptor: &Descriptor) -> String {
     let types = &descriptor.manifest.types;
     match types.as_slice() {
-        [] => "Other".to_owned(),
-        [only] => title_case_type(only),
+        [] => type_name("other"),
+        [only] => type_name(only),
         many => {
             let labels = many
                 .iter()
-                .map(|value| title_case_type(value))
+                .map(|value| type_name(value))
                 .collect::<Vec<_>>();
             format!(
                 "{} & {}",
                 labels[..labels.len() - 1].join(", "),
                 labels.last().unwrap()
             )
-        }
-    }
-}
-
-fn title_case_type(value: &str) -> String {
-    match value {
-        "movie" => "Movie".to_owned(),
-        "series" => "Series".to_owned(),
-        "channel" | "tv" => "TV Channel".to_owned(),
-        "anime" => "Anime".to_owned(),
-        other => {
-            let mut result = other.to_owned();
-            if let Some(first) = result.get_mut(0..1) {
-                first.make_ascii_uppercase();
-            }
-            result
         }
     }
 }
@@ -296,7 +281,7 @@ pub fn setup(
                                     if let Some(ui) = ui_weak.upgrade() {
                                         ui.set_loading(false);
                                         ui.set_error_message(
-                                            format!("Failed to fetch manifest: {:?}", e).into(),
+                                            crate::tr_format!("Failed to fetch manifest: %s", format!("{:?}", e)).into(),
                                         );
                                     }
                                 });
@@ -309,7 +294,7 @@ pub fn setup(
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(ui) = ui_weak.upgrade() {
                                 ui.set_loading(false);
-                                ui.set_error_message("Invalid URL format".into());
+                                ui.set_error_message(crate::i18n::tr("Invalid URL format").into());
                             }
                         });
                     }
@@ -453,7 +438,7 @@ pub fn setup(
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(ui) = ui_weak.upgrade() {
                                 ui.set_error_message(
-                                    "Could not sync the new addon order to your account.".into(),
+                                    crate::i18n::tr("Could not sync the new addon order to your account.").into(),
                                 );
                             }
                         });
@@ -463,7 +448,7 @@ pub fn setup(
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(ui) = ui_weak.upgrade() {
                                 ui.set_error_message(
-                                    "Could not sync the new addon order to your account.".into(),
+                                    crate::i18n::tr("Could not sync the new addon order to your account.").into(),
                                 );
                             }
                         });
@@ -596,7 +581,7 @@ pub fn sync_details(ui: &MainWindow, details: &AddonDetails, ui_weak: &slint::We
             Loadable::Err(load_error) => {
                 loading = false;
                 if descriptor.is_none() {
-                    error = format!("Failed to load addon manifest: {load_error:?}");
+                    error = crate::tr_format!("Failed to load addon manifest: %s", format!("{:?}", load_error));
                 }
             }
         }

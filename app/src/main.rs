@@ -37,7 +37,9 @@ use stremio_core::{
 
 use core_env::DesktopEnv;
 
+mod account_move;
 pub mod account_profiles;
+mod accounts;
 pub mod backup;
 mod cached_source;
 mod color_picker;
@@ -52,7 +54,10 @@ pub mod downloads;
 mod exit_guard;
 mod gpu_prewarm;
 mod lan_search;
+mod last_source;
 pub mod image_cache;
+mod channel_guide;
+mod i18n;
 pub mod integrations;
 pub mod local_library;
 mod local_server;
@@ -74,6 +79,7 @@ pub mod profiles;
 pub mod ratings;
 pub mod runtime_host;
 pub mod secure_settings;
+mod server_certificates;
 mod shaders;
 mod shortcuts;
 mod single_instance;
@@ -116,6 +122,10 @@ async fn run_application() -> anyhow::Result<()> {
     // Core callbacks may originate on native threads (notably libmpv's actor),
     // so register the process runtime before any model or playback work starts.
     core_env::install_runtime_handle(tokio::runtime::Handle::current());
+    playback_mpv::replace_addresses(
+        |url| core_env::relay::to_mpv(url).map(|relayed| (relayed.url, relayed.header)),
+        core_env::relay::from_mpv,
+    );
 
     let profile = performance::ProfileConfig::from_args(std::env::args());
 
@@ -174,6 +184,8 @@ async fn run_app(
     // 5. Initialize Slint MainWindow UI
     let ui = MainWindow::new()?;
     tracing::info!("MainWindow created");
+    ui.global::<Words>().on_translate(|text, _| i18n::tr(&text).into());
+    i18n::select(models::settings::system_language());
 
     // Apply Dynamic Theme to Slint Global Theme Singleton
     apply_theme(&ui, &initial_config);
@@ -454,26 +466,25 @@ async fn finish_startup(
     let mut startup_storage = storage_task
         .await
         .map_err(|error| anyhow::anyhow!("storage startup task failed: {error}"))?;
+    server_certificates::load().await;
     let local_server_url = format!("http://127.0.0.1:{}", config.torrent_port);
-    // A remote server picked in Settings (e.g. a central server on the LAN) is kept;
-    // otherwise the app uses its embedded server.
-    let uses_remote_server = startup_storage
-        .profile
-        .settings
-        .streaming_server_url
-        .host_str()
-        .is_some_and(|host| host != "127.0.0.1" && host != "localhost");
-    // The server chosen in Settings is kept for every account and profile.
+    // The server chosen in Settings is kept for every account and profile. Without a choice yet, one
+    // in use from an older version is kept, or else it is the built-in one.
     let chosen_server = crate::db::get_setting(crate::models::settings::SERVER_CHOICE_SETTING)
         .await
         .ok()
         .flatten()
         .and_then(|value| url::Url::parse(value.trim()).ok());
-    if let Some(url) = chosen_server {
-        startup_storage.profile.settings.streaming_server_url = url;
-    } else if !uses_remote_server {
-        startup_storage.profile.settings.streaming_server_url = url::Url::parse(&local_server_url)?;
-    }
+    let in_use = startup_storage.profile.settings.streaming_server_url.clone();
+    let server = match chosen_server {
+        Some(server) => server,
+        None if !local_server::is_local(&in_use) => in_use,
+        None => url::Url::parse(&local_server_url)?,
+    };
+    let server = server_certificates::without_certificate_name(&server).unwrap_or(server);
+    models::settings::set_server_base(&server);
+    accounts::begin(&server).await;
+    startup_storage.profile.settings.streaming_server_url = server;
     // Before the core starts: it asks for the server's settings right away.
     if local_server::is_local(&startup_storage.profile.settings.streaming_server_url) {
         local_server::set_wanted(true).await?;
@@ -809,7 +820,7 @@ fn setup_live_profile_switch(
                 *pending = Some(target_id_string);
                 if let Some(ui) = ui_weak.upgrade() {
                     ui.set_profile_picker_error(
-                        "Playback will stop. Select this profile again to confirm.".into(),
+                        crate::i18n::tr("Playback will stop. Select this profile again to confirm.").into(),
                     );
                 }
                 return;
@@ -842,25 +853,28 @@ fn setup_live_profile_switch(
                     .await
                     .map_err(|error| anyhow::anyhow!(error.to_string()))?
                     .unwrap_or_default();
-                profiles::set_active_profile(&target_id).await?;
-                core_env::set_active_profile_scope(target_id.as_str());
-                if let Err(error) =
-                    secure_settings::activate_profile(target_id.as_str(), None).await
-                {
-                    core_env::set_active_profile_scope(previous_id.as_str());
-                    profiles::set_active_profile(&previous_id).await?;
-                    let _ = secure_settings::activate_profile(previous_id.as_str(), None).await;
-                    return Err(anyhow::anyhow!(error.to_string()));
-                }
+                accounts::while_disconnected(async {
+                    profiles::set_active_profile(&target_id).await?;
+                    core_env::set_active_profile_scope(target_id.as_str());
+                    if let Err(error) =
+                        secure_settings::activate_profile(target_id.as_str(), None).await
+                    {
+                        core_env::set_active_profile_scope(previous_id.as_str());
+                        profiles::set_active_profile(&previous_id).await?;
+                        let _ = secure_settings::activate_profile(previous_id.as_str(), None).await;
+                        return Err(anyhow::anyhow!(error.to_string()));
+                    }
+                    Ok(())
+                })
+                .await?;
                 if let Err(error) = download_manager.pause_profile(previous_id.as_str()).await {
                     tracing::warn!(%error, "could not pause every previous-profile download");
                 }
-                let token = target_core_profile.auth_key().cloned();
-                Ok((previous_id, token, true))
+                Ok((previous_id, Some(target_core_profile.settings), true))
             }
             .await;
             match result {
-                Ok((_previous_id, _token, false)) => {
+                Ok((_previous_id, _settings, false)) => {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(ui) = ui_weak.upgrade() {
                             ui.set_show_profile_picker(false);
@@ -872,7 +886,7 @@ fn setup_live_profile_switch(
                         }
                     });
                 }
-                Ok((_previous_id, token, true)) => {
+                Ok((_previous_id, settings, true)) => {
                     let weak = ui_weak.clone();
                     let runtime_for_ui = runtime.clone();
                     let download_manager_for_ui = download_manager.clone();
@@ -900,19 +914,20 @@ fn setup_live_profile_switch(
                             ui.set_addons_community_owner_pin("".into());
                             navigation
                                 .dispatch_and_project(&ui, NavigationIntent::SelectTab(Tab::Board));
-                            runtime_for_ui.dispatch(stremio_core::runtime::RuntimeAction {
-                                field: None,
-                                action: match token {
-                                    Some(token) => stremio_core::runtime::msg::Action::Ctx(
-                                        stremio_core::runtime::msg::ActionCtx::PullUserFromAPI {
-                                            token: Some(token),
-                                        },
+                            if let Some(mut settings) = settings {
+                                // The server is of this computer, whoever uses it.
+                                if let Ok(model) = runtime_for_ui.model() {
+                                    settings.streaming_server_url =
+                                        model.ctx.profile.settings.streaming_server_url.clone();
+                                }
+                                runtime_for_ui.dispatch(stremio_core::runtime::RuntimeAction {
+                                    field: None,
+                                    action: stremio_core::runtime::msg::Action::Ctx(
+                                        stremio_core::runtime::msg::ActionCtx::UpdateSettings(settings),
                                     ),
-                                    None => stremio_core::runtime::msg::Action::Ctx(
-                                        stremio_core::runtime::msg::ActionCtx::Logout,
-                                    ),
-                                },
-                            });
+                                });
+                            }
+                            tokio::spawn(accounts::connect_again());
                             callbacks::trigger_initial_load(&runtime_for_ui);
                             let download_ui_weak = ui.as_weak();
                             let integration_ui_weak = ui.as_weak();
@@ -981,7 +996,7 @@ fn setup_profile_management(ui: &MainWindow) {
                 .await;
                 match result {
                     Ok(()) => {
-                        refresh_profile_projection(ui_weak, Some("Profile created".to_owned()))
+                        refresh_profile_projection(ui_weak, Some(crate::i18n::tr("Profile created")))
                             .await
                     }
                     Err(error) => set_profile_manager_error(ui_weak, error.to_string()),
@@ -1032,7 +1047,7 @@ fn setup_profile_management(ui: &MainWindow) {
                 .await;
                 match result {
                     Ok(()) => {
-                        refresh_profile_projection(ui_weak, Some("Profile deleted".to_owned()))
+                        refresh_profile_projection(ui_weak, Some(crate::i18n::tr("Profile deleted")))
                             .await
                     }
                     Err(error) => set_profile_manager_error(ui_weak, error.to_string()),
@@ -1104,7 +1119,7 @@ fn setup_integration_management(ui: &MainWindow) {
                                 &secret,
                             )
                             .await?;
-                            format!("{provider} connected and tested")
+                            crate::tr_format!("%s connected and tested", provider)
                         }
                         "Webhook" | "Telegram" => {
                             let kind = if provider == "Telegram" {
@@ -1128,10 +1143,10 @@ fn setup_integration_management(ui: &MainWindow) {
                             integrations::send_notification(
                                 profile.as_str(),
                                 kind,
-                                "KriKas Player notification test succeeded.",
+                                &crate::i18n::tr("KriKas Player notification test succeeded."),
                             )
                             .await?;
-                            format!("{provider} connected and tested")
+                            crate::tr_format!("%s connected and tested", provider)
                         }
                         _ => return Err(anyhow::anyhow!("unknown integration provider")),
                     };
@@ -1222,7 +1237,7 @@ fn setup_integration_management(ui: &MainWindow) {
                         refresh_integration_projection(
                             ui_weak,
                             &profile,
-                            Some(format!("{provider} disconnected")),
+                            Some(tr_format!("%s disconnected", provider)),
                         )
                         .await
                     }
@@ -1253,9 +1268,9 @@ fn metadata_provider_kind(name: &str) -> Option<media_integrations::ProviderKind
 fn format_debrid_status(status: debrid::AccountStatus) -> String {
     let account = status.username.unwrap_or_else(|| "account".to_owned());
     match status.expires_at {
-        Some(expires) => format!("Connected {account} · expires {}", expires),
-        None if status.premium => format!("Connected {account} · premium active"),
-        None => format!("Connected {account}"),
+        Some(expires) => crate::tr_format!("Connected %s · expires %s", account, expires),
+        None if status.premium => crate::tr_format!("Connected %s · premium active", account),
+        None => crate::tr_format!("Connected %s", account),
     }
 }
 
@@ -1321,11 +1336,7 @@ fn setup_operations(ui: &MainWindow, downloads: Arc<downloads::DownloadManager>)
                 match result {
                     Ok(manifest) => set_operations_status(
                         ui_weak,
-                        format!(
-                            "Backup created · {} tables · secrets: {}",
-                            manifest.table_rows.len(),
-                            manifest.includes_secrets
-                        ),
+                        crate::tr_format!("Backup created · %s tables · secrets: %s", manifest.table_rows.len(), manifest.includes_secrets),
                         false,
                     ),
                     Err(error) => set_operations_status(ui_weak, error.to_string(), false),
@@ -1360,10 +1371,7 @@ fn setup_operations(ui: &MainWindow, downloads: Arc<downloads::DownloadManager>)
                         ));
                         set_operations_status(
                             ui_weak,
-                            format!(
-                                "Validated restore preview · {} profiles · {} downloads · {} local items",
-                                preview.profile_count, preview.download_count, preview.local_media_count
-                            ),
+                            crate::tr_format!("Validated restore preview · %s profiles · %s downloads · %s local items", preview.profile_count, preview.download_count, preview.local_media_count),
                             true,
                         );
                     }
@@ -1419,7 +1427,7 @@ fn setup_operations(ui: &MainWindow, downloads: Arc<downloads::DownloadManager>)
                         refresh_profile_projection(ui_weak.clone(), None).await;
                         set_operations_status(
                             ui_weak,
-                            format!("Restore applied for {} profiles. Restart the app to rebuild every runtime.", preview.profile_count),
+                            crate::tr_format!("Restore applied for %s profiles. Restart the app to rebuild every runtime.", preview.profile_count),
                             false,
                         );
                     }
@@ -1437,7 +1445,7 @@ fn setup_operations(ui: &MainWindow, downloads: Arc<downloads::DownloadManager>)
                 match diagnostics::create_redacted_zip(&path).await {
                     Ok(path) => set_operations_status(
                         ui_weak,
-                        format!("Redacted diagnostics created at {}", path.display()),
+                        crate::tr_format!("Redacted diagnostics created at %s", path.display()),
                         false,
                     ),
                     Err(error) => set_operations_status(ui_weak, error.to_string(), false),
@@ -1458,11 +1466,7 @@ fn setup_operations(ui: &MainWindow, downloads: Arc<downloads::DownloadManager>)
                 match result {
                     Ok(result) => set_operations_status(
                         ui_weak,
-                        format!(
-                            "Speed test: {:.1} Mbps ({} bytes)",
-                            result.bits_per_second / 1_000_000.0,
-                            result.bytes_received
-                        ),
+                        crate::tr_format!("Speed test: %s Mbps (%s bytes)", format!("{:.1}", result.bits_per_second / 1_000_000.0), result.bytes_received),
                         false,
                     ),
                     Err(error) => set_operations_status(ui_weak, error.to_string(), false),
@@ -1477,7 +1481,7 @@ fn setup_operations(ui: &MainWindow, downloads: Arc<downloads::DownloadManager>)
             let Ok(mbps) = bandwidth.as_str().trim().parse::<f64>() else {
                 set_operations_status(
                     ui_weak.clone(),
-                    "Bandwidth must be a non-negative number".to_owned(),
+                    crate::i18n::tr("Bandwidth must be a non-negative number"),
                     false,
                 );
                 return;
@@ -1485,7 +1489,7 @@ fn setup_operations(ui: &MainWindow, downloads: Arc<downloads::DownloadManager>)
             if !mbps.is_finite() || mbps < 0.0 {
                 set_operations_status(
                     ui_weak.clone(),
-                    "Bandwidth must be a non-negative number".to_owned(),
+                    crate::i18n::tr("Bandwidth must be a non-negative number"),
                     false,
                 );
                 return;
@@ -1500,7 +1504,7 @@ fn setup_operations(ui: &MainWindow, downloads: Arc<downloads::DownloadManager>)
             config::save_config(&config);
             set_operations_status(
                 ui_weak.clone(),
-                "Network and region settings saved".to_owned(),
+                crate::i18n::tr("Network and region settings saved"),
                 false,
             );
         }
@@ -1525,7 +1529,7 @@ fn setup_operations(ui: &MainWindow, downloads: Arc<downloads::DownloadManager>)
                                 ui.set_home_layout_preset(preset_for_ui.into());
                             }
                         });
-                        set_operations_status(ui_weak, format!("{preset} layout applied"), false);
+                        set_operations_status(ui_weak, crate::tr_format!("%s layout applied", preset), false);
                     }
                     Err(error) => set_operations_status(ui_weak, error.to_string(), false),
                 }
@@ -1574,7 +1578,7 @@ fn install_customization_callbacks(ui: &MainWindow, ui_weak: slint::Weak<MainWin
                         });
                         set_operations_status(
                             ui_weak,
-                            "Theme imported and applied".to_owned(),
+                            crate::i18n::tr("Theme imported and applied"),
                             false,
                         );
                     }
@@ -1604,7 +1608,7 @@ fn install_customization_callbacks(ui: &MainWindow, ui_weak: slint::Weak<MainWin
                 .await;
                 match result {
                     Ok(()) => {
-                        set_operations_status(ui_weak, "Theme manifest exported".to_owned(), false)
+                        set_operations_status(ui_weak, crate::i18n::tr("Theme manifest exported"), false)
                     }
                     Err(error) => set_operations_status(ui_weak, error.to_string(), false),
                 }
@@ -1631,7 +1635,7 @@ fn install_customization_callbacks(ui: &MainWindow, ui_weak: slint::Weak<MainWin
                 .await;
                 match result {
                     Ok(()) => {
-                        set_operations_status(ui_weak, "Player layout imported".to_owned(), false)
+                        set_operations_status(ui_weak, crate::i18n::tr("Player layout imported"), false)
                     }
                     Err(error) => set_operations_status(ui_weak, error.to_string(), false),
                 }
@@ -1656,7 +1660,7 @@ fn install_customization_callbacks(ui: &MainWindow, ui_weak: slint::Weak<MainWin
                 .await;
                 match result {
                     Ok(()) => {
-                        set_operations_status(ui_weak, "Player layout exported".to_owned(), false)
+                        set_operations_status(ui_weak, crate::i18n::tr("Player layout exported"), false)
                     }
                     Err(error) => set_operations_status(ui_weak, error.to_string(), false),
                 }
@@ -1688,7 +1692,7 @@ fn install_customization_callbacks(ui: &MainWindow, ui_weak: slint::Weak<MainWin
                         });
                         set_operations_status(
                             ui_weak,
-                            "Customization reset safely".to_owned(),
+                            crate::i18n::tr("Customization reset safely"),
                             false,
                         );
                     }
@@ -1841,7 +1845,7 @@ async fn select_startup_profile(
             .iter()
             .find(|profile| profile.id.as_str() == profile_id)
         else {
-            ui.set_profile_picker_error("That profile no longer exists".into());
+            ui.set_profile_picker_error(crate::i18n::tr("That profile no longer exists").into());
             continue;
         };
         if profile.has_pin
@@ -1862,7 +1866,7 @@ async fn select_startup_profile(
             Err(error) => {
                 core_env::set_active_profile_scope(active_profile.as_str());
                 ui.set_profile_picker_error(
-                    format!("{error}. Retry or select another profile.").into(),
+                    tr_format!("%s. Retry or select another profile.", error).into(),
                 );
             }
         }
@@ -1944,7 +1948,11 @@ async fn load_startup_storage() -> StartupStorage {
         ),
     );
 
-    let profile = storage_value(PROFILE_STORAGE_KEY, profile_result).unwrap_or_default();
+    let profile = storage_value(PROFILE_STORAGE_KEY, profile_result).unwrap_or_else(|| {
+        let mut profile = stremio_core::types::profile::Profile::default();
+        profile.settings.interface_language = models::settings::system_language().to_owned();
+        profile
+    });
     let mut library = stremio_core::types::library::LibraryBucket::new(profile.uid(), vec![]);
     if let Some(recent_bucket) = storage_value(LIBRARY_RECENT_STORAGE_KEY, library_recent_result) {
         library.merge_bucket(recent_bucket);
@@ -2077,7 +2085,6 @@ fn sync_tab_from_model(
                         .as_ref()
                         .map(|auth| auth.user.id.0.clone())
                         .unwrap_or_default(),
-                    model.ctx.profile.has_trakt::<DesktopEnv>(),
                     model.ctx.streaming_server_urls.clone(),
                     match &model.streaming_server.settings {
                         stremio_core::models::common::Loadable::Ready(settings) => {
@@ -2087,12 +2094,11 @@ fn sync_tab_from_model(
                     },
                 )
             });
-            if let Some((settings, user_id, trakt, server_urls, streaming_settings)) = snapshot {
+            if let Some((settings, user_id, server_urls, streaming_settings)) = snapshot {
                 models::settings::sync(
                     ui,
                     &settings,
                     &user_id,
-                    trakt,
                     &server_urls,
                     streaming_settings.as_ref(),
                 );

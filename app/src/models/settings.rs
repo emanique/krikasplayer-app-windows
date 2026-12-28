@@ -1,4 +1,5 @@
 use crate::config::AppConfig;
+use crate::i18n::{tr, tr_with};
 use crate::mpv_integration::NativePlaybackBridge;
 use crate::{
     AppModel, AppModelField, MainWindow, OmniphonyAudioSettings as SlintOmniphonyAudioSettings,
@@ -242,7 +243,7 @@ fn apply_omniphony_settings(
 ) {
     if let Some(ui) = ui {
         ui.set_settings_omniphony_audio((&settings).into());
-        ui.set_settings_spatial_audio_status("Applying Omniphony settings…".into());
+        ui.set_settings_spatial_audio_status(crate::i18n::tr("Applying Omniphony settings…").into());
     }
     if let Some(playback) = playback {
         playback.configure_omniphony_audio(settings.clone().into());
@@ -685,8 +686,9 @@ fn map_interface_language_to_locale(value: &str) -> &'static str {
         .unwrap_or("en-US")
 }
 
-fn interface_language_options() -> slint::ModelRc<slint::SharedString> {
-    let preferred_locale = sys_locale::get_locale()
+/// The language of the system, when the app has it.
+pub fn system_language() -> &'static str {
+    sys_locale::get_locale()
         .map(|locale| locale.replace('_', "-"))
         .and_then(|locale| {
             INTERFACE_LANGUAGES
@@ -703,8 +705,11 @@ fn interface_language_options() -> slint::ModelRc<slint::SharedString> {
                 })
         })
         .map(|language| language.locale)
-        .unwrap_or("en-US");
+        .unwrap_or("en-US")
+}
 
+fn interface_language_options() -> slint::ModelRc<slint::SharedString> {
+    let preferred_locale = system_language();
     let mut languages = INTERFACE_LANGUAGES.iter().collect::<Vec<_>>();
     languages.sort_by_key(|language| language.name.to_lowercase());
     if let Some(index) = languages
@@ -811,18 +816,18 @@ fn set_account_status(ui_weak: &slint::Weak<MainWindow>, message: String) {
 /// Loads the account profiles and their avatar images into the Manage profiles page.
 static PICK_PROFILE_ON_START: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-fn refresh_account_profiles(runtime: Arc<Runtime<DesktopEnv, AppModel>>, ui_weak: slint::Weak<MainWindow>, status: Option<String>) {
+pub(crate) fn refresh_account_profiles(runtime: Arc<Runtime<DesktopEnv, AppModel>>, ui_weak: slint::Weak<MainWindow>, status: Option<String>) {
     tokio::spawn(async move {
         let Some(key) = current_auth_key(&runtime) else {
             PICK_PROFILE_ON_START.store(false, std::sync::atomic::Ordering::Relaxed);
-            set_account_status(&ui_weak, "Log in with your Stremio account to manage profiles.".to_owned());
+            set_account_status(&ui_weak, tr("Log in to manage the profiles of the account."));
             return;
         };
         let listed = match crate::account_profiles::list(&key).await {
             Ok(listed) => listed,
             Err(error) => {
                 PICK_PROFILE_ON_START.store(false, std::sync::atomic::Ordering::Relaxed);
-                set_account_status(&ui_weak, format!("Could not load profiles: {error}"));
+                set_account_status(&ui_weak, tr_with("Could not load profiles: %s", &[&error.to_string()]));
                 return;
             }
         };
@@ -846,6 +851,8 @@ fn refresh_account_profiles(runtime: Arc<Runtime<DesktopEnv, AppModel>>, ui_weak
                 .iter()
                 .zip(images)
                 .map(|(profile, path)| {
+                    // Without a choice it is the first one, as on the other apps.
+                    let path = path.or_else(|| avatars.first().cloned().flatten());
                     let image = path.and_then(|p| slint::Image::load_from_path(&p).ok());
                     crate::AccountProfileItem {
                         id: profile.id.clone().into(),
@@ -898,6 +905,21 @@ fn is_local_server(url: &str) -> bool {
     url::Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h == "127.0.0.1" || h == "localhost")).unwrap_or(false)
 }
 
+/// What a person writes for a server: the number or the name is enough.
+fn server_address(text: &str) -> Option<url::Url> {
+    let text = text.trim();
+    let has_scheme = text.starts_with("http://") || text.starts_with("https://");
+    let mut address = url::Url::parse(&if has_scheme { text.to_owned() } else { format!("http://{text}") }).ok()?;
+    address.host_str().filter(|host| !host.is_empty())?;
+    if !has_scheme && address.port().is_none() {
+        address.set_port(Some(core_env::servers::HTTP_PORT)).ok()?;
+    }
+    address.set_query(None);
+    address.set_fragment(None);
+    address.set_path("/");
+    Some(address)
+}
+
 fn normalize_server(url: &str) -> Option<String> {
     url::Url::parse(url.trim()).ok().map(|u| u.to_string())
 }
@@ -905,6 +927,13 @@ fn normalize_server(url: &str) -> Option<String> {
 async fn load_saved_servers() {
     let stored = crate::db::get_setting(SERVER_LIST_SETTING).await.ok().flatten();
     let mut list: Vec<String> = stored.as_deref().and_then(|v| serde_json::from_str(v).ok()).unwrap_or_default();
+    for address in &mut list {
+        if let Some(plain) = url::Url::parse(address).ok().and_then(|url| crate::server_certificates::without_certificate_name(&url)) {
+            *address = plain.to_string();
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    list.retain(|address| seen.insert(address.clone()));
     if let Some(choice) = crate::db::get_setting(SERVER_CHOICE_SETTING).await.ok().flatten().and_then(|c| normalize_server(&c)) {
         if !list.contains(&choice) { list.push(choice); }
     }
@@ -927,6 +956,13 @@ async fn change_saved_servers(url: String, keep: bool) {
     if let Ok(mut saved) = SAVED_SERVERS.write() { *saved = list; }
 }
 
+/// A server that is known by its secure address does not appear a second time by the plain one.
+fn keep_one_address(urls: &mut Vec<String>) {
+    let host = |address: &str| url::Url::parse(address).ok().and_then(|url| url.host_str().map(str::to_owned));
+    let secure: Vec<String> = urls.iter().filter(|address| address.starts_with("https://")).filter_map(|address| host(address)).collect();
+    urls.retain(|address| !address.starts_with("http://") || is_local_server(address) || host(address).is_none_or(|host| !secure.contains(&host)));
+}
+
 fn push_server_list(ui_weak: slint::Weak<MainWindow>) {
     let _ = slint::invoke_from_event_loop(move || {
         if let Some(ui) = ui_weak.upgrade() {
@@ -938,6 +974,7 @@ fn push_server_list(ui_weak: slint::Weak<MainWindow>) {
             urls.retain(|u| !removed.contains(u) || is_local_server(u));
             urls.sort_unstable();
             urls.dedup();
+            keep_one_address(&mut urls);
             ui.set_settings_streaming_server_urls(slint::ModelRc::new(slint::VecModel::from(
                 urls.into_iter().map(slint::SharedString::from).collect::<Vec<_>>(),
             )));
@@ -1009,13 +1046,13 @@ fn sc_speed(b: f64) -> String {
 
 fn sc_uptime(secs: u64) -> String {
     let (d, h, m) = (secs / 86400, (secs % 86400) / 3600, (secs % 3600) / 60);
-    if d > 0 { format!("up {d}d {h}h") } else if h > 0 { format!("up {h}h {m}m") } else { format!("up {m}m") }
+    if d > 0 { crate::tr_format!("up %sd %sh", d, h) } else if h > 0 { crate::tr_format!("up %sh %sm", h, m) } else { crate::tr_format!("up %sm", m) }
 }
 
 fn sc_ago(iso: &str) -> String {
     let Ok(t) = chrono::DateTime::parse_from_rfc3339(iso) else { return String::new() };
     let secs = (chrono::Utc::now() - t.with_timezone(&chrono::Utc)).num_seconds().max(0);
-    if secs < 120 { "now".into() } else if secs < 7200 { format!("{} min ago", secs / 60) } else if secs < 172800 { format!("{} h ago", secs / 3600) } else { format!("{} days ago", secs / 86400) }
+    if secs < 120 { crate::i18n::tr("now") } else if secs < 7200 { crate::tr_format!("%s min ago", secs / 60) } else if secs < 172800 { crate::tr_format!("%s h ago", secs / 3600) } else { crate::tr_format!("%s days ago", secs / 86400) }
 }
 
 async fn sc_get(client: &reqwest::Client, url: &str) -> Result<serde_json::Value, String> {
@@ -1030,7 +1067,7 @@ async fn sc_get(client: &reqwest::Client, url: &str) -> Result<serde_json::Value
 
 async fn sc_refresh(client: &reqwest::Client, ui_weak: &slint::Weak<MainWindow>, filter: i32, error: Option<String>) {
     let base = sc_base();
-    let kind = if sc_is_local(&base) { "Local server (this device)" } else { "Central server" };
+    let kind = if sc_is_local(&base) { crate::i18n::tr("Local server (this device)") } else { crate::i18n::tr("Central server") };
     let dash = sc_get(client, &format!("{base}/dashboard.json")).await;
     let list = sc_get(client, &format!("{base}/cache/list")).await;
     let mut d = crate::ServerDash { kind: kind.into(), url: base.clone().into(), ..Default::default() };
@@ -1046,27 +1083,27 @@ async fn sc_refresh(client: &reqwest::Client, ui_weak: &slint::Weak<MainWindow>,
             let used = c["used"].as_f64().unwrap_or(0.0);
             let limit = c["limit"].as_f64().unwrap_or(0.0);
             let pinned = c["pinnedBytes"].as_f64().unwrap_or(0.0);
-            d.cache_text = format!("{} used", sc_bytes(used)).into();
-            d.cache_sub = if limit > 0.0 { format!("limit {}", sc_bytes(limit)) } else { "no limit".into() }.into();
+            d.cache_text = crate::tr_format!("%s used", sc_bytes(used)).into();
+            d.cache_sub = if limit > 0.0 { crate::tr_format!("limit %s", sc_bytes(limit)) } else { crate::i18n::tr("no limit") }.into();
             d.cache_fraction = if limit > 0.0 { (used / limit) as f32 } else { 0.0 };
             d.pinned_fraction = if limit > 0.0 { (pinned / limit) as f32 } else { 0.0 };
-            d.pinned_text = format!("{} pinned", sc_bytes(pinned)).into();
+            d.pinned_text = crate::tr_format!("%s pinned", sc_bytes(pinned)).into();
             let n = &v["network"];
             d.net_text = format!("↓ {}", sc_speed(n["downloadSpeed"].as_f64().unwrap_or(0.0))).into();
-            d.net_sub = format!("↑ {} · {} peers", sc_speed(n["uploadSpeed"].as_f64().unwrap_or(0.0)), n["peers"].as_u64().unwrap_or(0)).into();
-            d.torrents_text = format!("{} in cache", c["count"].as_u64().unwrap_or(0)).into();
-            d.torrents_sub = format!("{} downloading · {} pinned", c["downloading"].as_u64().unwrap_or(0), c["pinned"].as_u64().unwrap_or(0)).into();
+            d.net_sub = crate::tr_format!("↑ %s · %s peers", sc_speed(n["uploadSpeed"].as_f64().unwrap_or(0.0)), n["peers"].as_u64().unwrap_or(0)).into();
+            d.torrents_text = crate::tr_format!("%s in cache", c["count"].as_u64().unwrap_or(0)).into();
+            d.torrents_sub = crate::tr_format!("%s downloading · %s pinned", c["downloading"].as_u64().unwrap_or(0), c["pinned"].as_u64().unwrap_or(0)).into();
             let enc: Vec<String> = v["transcoding"]["encoders"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default();
             let profile = v["transcoding"]["profile"].as_str().unwrap_or("").to_owned();
             d.transcode_text = if profile.is_empty() || profile == "none" || profile == "disabled" { "CPU".to_owned() } else { format!("GPU {}", profile.to_uppercase()) }.into();
-            d.transcode_sub = format!("{} HLS sessions", v["transcoding"]["hlsSessions"].as_u64().unwrap_or(0)).into();
-            d.encoders = if enc.is_empty() { "none".into() } else { enc.join(", ") }.into();
-            d.profile = match s["maxConnections"].as_u64() { Some(c) if c >= 400 => format!("Ultra Fast ({c} connections)"), Some(c) if c >= 200 => format!("Fast ({c} connections)"), Some(c) => format!("Default ({c} connections)"), None => "?".into() }.into();
+            d.transcode_sub = crate::tr_format!("%s HLS sessions", v["transcoding"]["hlsSessions"].as_u64().unwrap_or(0)).into();
+            d.encoders = if enc.is_empty() { crate::i18n::tr("none") } else { enc.join(", ") }.into();
+            d.profile = match s["maxConnections"].as_u64() { Some(c) if c >= 400 => crate::tr_format!("Ultra Fast (%s connections)", c), Some(c) if c >= 200 => crate::tr_format!("Fast (%s connections)", c), Some(c) => crate::tr_format!("Default (%s connections)", c), None => "?".into() }.into();
             d.memory = s["rssBytes"].as_f64().map(sc_bytes).unwrap_or_default().into();
             d.interfaces = s["interfaces"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", ")).unwrap_or_default().into();
-            d.myplaylist = format!("{} films from the cache, shared by every account", c["count"].as_u64().unwrap_or(0)).into();
+            d.myplaylist = crate::tr_format!("%s films from the cache, shared by every account", c["count"].as_u64().unwrap_or(0)).into();
             d.subtitles = format!("{}", c["subtitles"].as_u64().unwrap_or(0)).into();
-            d.proxy = if s["proxyStreams"].as_bool() == Some(true) { "On" } else { "Off" }.into();
+            d.proxy = if s["proxyStreams"].as_bool() == Some(true) { crate::i18n::tr("On") } else { crate::i18n::tr("Off") }.into();
             let playing: Vec<String> = v["playing"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default();
             for t in v["torrents"].as_array().cloned().unwrap_or_default() {
                 let hash = t["infoHash"].as_str().unwrap_or("").to_lowercase();
@@ -1075,13 +1112,13 @@ async fn sc_refresh(client: &reqwest::Client, ui_weak: &slint::Weak<MainWindow>,
                     title: title.into(),
                     progress: t["progress"].as_f64().unwrap_or(0.0) as f32,
                     speed: sc_speed(t["downloadSpeed"].as_f64().unwrap_or(0.0)).into(),
-                    peers: format!("{} peers", t["peers"].as_u64().unwrap_or(0)).into(),
+                    peers: crate::tr_format!("%s peers", t["peers"].as_u64().unwrap_or(0)).into(),
                     playing: playing.contains(&hash),
                 });
             }
         }
         Err(e) => {
-            d.status = format!("The server did not answer the Server Config request ({e}).").into();
+            d.status = crate::tr_format!("The server did not answer the Server Config request (%s).", e).into();
         }
     }
     if let Ok(v) = &list {
@@ -1093,12 +1130,12 @@ async fn sc_refresh(client: &reqwest::Client, ui_weak: &slint::Weak<MainWindow>,
             let progress = it["progress"].as_f64().unwrap_or(0.0);
             let playing = it["playing"].as_bool() == Some(true);
             let pct = (progress * 100.0).round();
-            let state_text = if playing { format!("Playing · {pct}%") } else { match state { "complete" => "Complete".to_owned(), "downloading" => format!("Downloading {pct}% · {}", sc_speed(it["downloadSpeed"].as_f64().unwrap_or(0.0))), _ => format!("Stopped at {pct}%") } };
+            let state_text = if playing { crate::tr_format!("Playing · %s%", pct) } else { match state { "complete" => crate::i18n::tr("Complete"), "downloading" => crate::tr_format!("Downloading %s% · %s", pct, sc_speed(it["downloadSpeed"].as_f64().unwrap_or(0.0))), _ => crate::tr_format!("Stopped at %s%", pct) } };
             let name = it["name"].as_str().unwrap_or("").to_owned();
             let title = it["title"].as_str().map(str::to_owned).unwrap_or_else(|| name.clone());
             let subs = it["subtitles"].as_u64().unwrap_or(0);
             let last = it["lastActivity"].as_str().map(sc_ago).unwrap_or_default();
-            let detail = format!("{name} · {subs} subtitles · {last}");
+            let detail = crate::tr_format!("%s · %s subtitles · %s", name, subs, last);
             let (sub_label, sub_action) = sc_subtitle_button(&it["central"], false);
             items.push(crate::ServerCacheItem {
                 sub_label: sub_label.into(),
@@ -1168,62 +1205,62 @@ const fn scf(key: &'static str, label: &'static str, desc: &'static str, kind: &
     ScField { key, label, desc, kind, unit, options: &[] }
 }
 
-const SC_ENCRYPTION: &[(&str, &str)] = &[("Permitir", "0"), ("Exigir", "1"), ("Desligar", "2")];
-const SC_PROXY: &[(&str, &str)] = &[("Nenhum", "0"), ("SOCKS4", "1"), ("SOCKS5", "2"), ("SOCKS5 com palavra-passe", "3"), ("HTTP", "4"), ("HTTP com palavra-passe", "5")];
+const SC_ENCRYPTION: &[(&str, &str)] = &[("Allow", "0"), ("Require", "1"), ("Turn off", "2")];
+const SC_PROXY: &[(&str, &str)] = &[("None", "0"), ("SOCKS4", "1"), ("SOCKS5", "2"), ("SOCKS5 with a password", "3"), ("HTTP", "4"), ("HTTP with a password", "5")];
 
 const SC_FIELDS: &[ScField] = &[
-    scf("", "Cache e reprodução", "", "section", ""),
-    scf("cacheSize", "Tamanho da cache (GB)", "Espaço máximo em disco para os filmes descarregados. Acima disto, apaga os mais antigos (nunca os fixados). 0 = sem cache.", "number", "GB"),
-    scf("proxyStreamsEnabled", "Proxy de streams", "Os links HTTP dos addons passam pelo servidor. Necessário para o web player tocar tudo.", "bool", ""),
-    scf("transcodeProfile", "Perfil de transcodificação", "Hardware que converte o vídeo para HLS quando o cliente não suporta o formato. VAAPI = GPU Intel do servidor.", "select", ""),
-    scf("seedingEnabled", "Partilhar (seeding)", "Envia aos outros peers as partes já descarregadas. Desligado poupa upload.", "bool", ""),
-    scf("centralSubsAuto", "Central Subtitle automático", "Quando um filme acaba de descarregar, o servidor faz a legenda em português a partir do áudio (Whisper + tradução local). Leva cerca de 25 min por filme. Desligado (normal): só quando carrega em \"Make subtitle\" no Cache Config.", "bool", ""),
-    scf("", "Rede torrent", "", "section", ""),
-    scf("btMaxConnections", "Máximo de ligações", "Quantos peers BitTorrent ao mesmo tempo. 35 = Normal, 200 = Rápido, 400 = Ultra rápido. Não limita os clientes da rede interna.", "number", ""),
-    scf("btMinPeersForStable", "Peers para stream estável", "Número de peers a partir do qual o servidor considera o stream estável e deixa de procurar mais.", "number", ""),
-    scf("btDownloadSpeedSoftLimit", "Velocidade em segundo plano (MB/s)", "Ao sair a meio de um filme ou episódio, o download continua a esta velocidade até ficar completo (só se foi visto mais de um minuto). Abranda enquanto se vê outro que ainda esteja a descarregar. 0 = pára ao sair.", "number", "MB/s"),
-    scf("btDownloadSpeedHardLimit", "Limite máximo de download (MB/s)", "Velocidade máxima de download de todos os torrents juntos. 0 = sem limite.", "number", "MB/s"),
-    scf("btHandshakeTimeout", "Tempo de ligação a um peer (ms)", "Quanto espera pela resposta de um peer novo antes de desistir dele.", "number", ""),
-    scf("btRequestTimeout", "Tempo de pedido de uma parte (ms)", "Quanto espera por uma parte do ficheiro antes de a pedir a outro peer.", "number", ""),
-    scf("btEnableDht", "DHT", "Encontra peers sem depender dos trackers. Recomendado ligado.", "bool", ""),
-    scf("btEnablePex", "Troca de peers (PEX)", "Os peers ligados indicam outros peers. Recomendado ligado.", "bool", ""),
-    scf("btEnableLsd", "Descoberta local (LSD)", "Procura peers na rede local (outros clientes torrent em casa).", "bool", ""),
-    ScField { key: "btEncryptionMode", label: "Encriptação", desc: "Permitir aceita peers com e sem encriptação. Exigir pode esconder o tráfego do operador mas reduz peers.", kind: "select", unit: "", options: SC_ENCRYPTION },
-    scf("btAnonymousMode", "Modo anónimo", "Não envia a identificação do cliente aos peers e trackers. Pode reduzir peers.", "bool", ""),
-    scf("btAllowMultipleConnectionsPerIp", "Várias ligações por IP", "Aceita mais de um peer com o mesmo IP (útil atrás de NAT).", "bool", ""),
-    scf("btValidateHttpsTrackers", "Validar trackers HTTPS", "Verifica os certificados dos trackers HTTPS.", "bool", ""),
-    scf("btSsrfMitigation", "Protecção SSRF", "Impede que trackers ou peers façam o servidor contactar endereços da rede interna.", "bool", ""),
-    scf("", "Trackers e descoberta de peers", "", "section", ""),
-    scf("trackersSourceUrl", "URL da lista de trackers", "Lista pública de trackers (um por linha) que o servidor descarrega, testa e ordena pelos mais rápidos. Vazio = lista por defeito (ngosang trackers_best).", "text", ""),
-    scf("trackersMax", "Trackers a usar da lista", "Quantos dos trackers mais rápidos da lista são juntados a cada torrent. Mais trackers = mais peers, mas mais tráfego.", "number", ""),
-    scf("trackersRefreshHours", "Actualização da lista (h)", "De quantas em quantas horas a lista é descarregada e testada outra vez.", "number", ""),
-    scf("extraTrackers", "Trackers adicionais", "Trackers seus, separados por vírgula, juntados a todos os torrents além da lista.", "text", ""),
-    scf("cachedTrackers", "Trackers em uso", "Os trackers da lista que estão a ser usados agora.", "readonly", ""),
-    scf("trackersLastUpdated", "Lista actualizada em", "Última vez que a lista foi descarregada e testada.", "readonly", ""),
-    scf("", "Interfaces e portas", "", "section", ""),
-    scf("btListenInterfaces", "Interfaces de escuta", "Endereços e portas onde o servidor recebe peers. Ex.: 0.0.0.0:42000-42010,[::]:42000-42010. Abra estas portas no router para mais peers.", "text", ""),
-    scf("btOutgoingInterfaces", "Interfaces de saída", "Placa de rede usada para ligar aos peers (por ex. uma VPN). Vazio = automática.", "text", ""),
-    scf("btOutgoingPort", "Porta de saída", "Primeira porta local usada para ligar aos peers. 0 = qualquer.", "number", ""),
-    scf("btNumOutgoingPorts", "Número de portas de saída", "Quantas portas a partir da porta de saída. 0 = qualquer.", "number", ""),
-    scf("", "Proxy do torrent", "", "section", ""),
-    ScField { key: "btProxyType", label: "Tipo de proxy", desc: "Envia o tráfego torrent por um proxy. Nenhum = ligação directa.", kind: "select", unit: "", options: SC_PROXY },
-    scf("btProxyHost", "Endereço do proxy", "Nome ou IP do proxy.", "text", ""),
-    scf("btProxyPort", "Porta do proxy", "Porta do proxy.", "number", ""),
-    scf("btProxyUsername", "Utilizador do proxy", "Só para os tipos com palavra-passe.", "text", ""),
-    scf("btProxyPassword", "Palavra-passe do proxy", "Só para os tipos com palavra-passe. Fica guardada no servidor.", "password", ""),
-    scf("btProxyHostnames", "Resolver nomes no proxy", "Os nomes (trackers) são resolvidos pelo proxy e não pelo DNS local.", "bool", ""),
-    scf("btProxyPeerConnections", "Peers pelo proxy", "As ligações aos peers também passam pelo proxy.", "bool", ""),
-    scf("btProxyTrackerConnections", "Trackers pelo proxy", "Os pedidos aos trackers passam pelo proxy.", "bool", ""),
-    scf("btProxySendHostInConnect", "Enviar nome no CONNECT", "Para proxies HTTP: envia o nome em vez do IP no pedido CONNECT.", "bool", ""),
-    scf("", "Acesso remoto e actualizações", "", "section", ""),
-    scf("remoteHttps", "Endpoint HTTPS (IP)", "IP usado no certificado *.stremio.rocks (o acesso https:12470 das TVs). Mudar só se o IP do servidor mudar.", "text", ""),
-    scf("autoUpdateEnabled", "Actualizações automáticas", "Manter desligado: este servidor tem alterações locais que uma actualização apagaria.", "bool", ""),
-    scf("updateChannel", "Canal de actualizações", "stable ou beta. Só conta se as actualizações automáticas estiverem ligadas.", "text", ""),
-    scf("updateCheckIntervalHours", "Intervalo de verificação (h)", "De quantas em quantas horas procura actualizações.", "number", ""),
-    scf("", "Informação (só leitura)", "", "section", ""),
-    scf("serverVersion", "Versão do servidor", "Versão do programa do servidor.", "readonly", ""),
-    scf("appPath", "Programa", "Onde está o executável do servidor.", "readonly", ""),
-    scf("cacheRoot", "Pasta da cache", "Onde ficam os filmes, os .torrent e as legendas guardadas.", "readonly", ""),
+    scf("", "Cache and playback", "", "section", ""),
+    scf("cacheSize", "Cache size (GB)", "Disk space for the downloaded films. Above it, the oldest are deleted (never the pinned ones). 0 = no cache.", "number", "GB"),
+    scf("proxyStreamsEnabled", "Stream proxy", "The HTTP links of the add-ons go through the server. The web player needs it to play everything.", "bool", ""),
+    scf("transcodeProfile", "Transcoding profile", "Hardware that converts the video to HLS when the player does not support the format. VAAPI = Intel GPU of the server.", "select", ""),
+    scf("seedingEnabled", "Share (seeding)", "Sends the parts already downloaded to the other peers. Off saves upload.", "bool", ""),
+    scf("centralSubsAuto", "Automatic Central Subtitle", "When a film finishes downloading, the server makes Portuguese subtitles from its audio (Whisper + local translation). It takes about 25 min for each film. Off (normal): only when asked in the cache.", "bool", ""),
+    scf("", "Torrent network", "", "section", ""),
+    scf("btMaxConnections", "Most connections", "How many BitTorrent peers at the same time. 35 = Normal, 200 = Fast, 400 = Ultra fast. It does not limit the players of the local network.", "number", ""),
+    scf("btMinPeersForStable", "Peers for a stable stream", "With this number of peers the server finds the stream stable and stops looking for more.", "number", ""),
+    scf("btDownloadSpeedSoftLimit", "Background speed (MB/s)", "After leaving a film or episode halfway, the download goes on at this speed until it is complete (only if more than a minute was watched). It slows down while another one that is still downloading is watched. 0 = stops on leaving.", "number", "MB/s"),
+    scf("btDownloadSpeedHardLimit", "Download limit (MB/s)", "Top download speed of all the torrents together. 0 = no limit.", "number", "MB/s"),
+    scf("btHandshakeTimeout", "Time to connect to a peer (ms)", "How long to wait for the answer of a new peer before giving up.", "number", ""),
+    scf("btRequestTimeout", "Time to get a part (ms)", "How long to wait for a part of the file before asking another peer.", "number", ""),
+    scf("btEnableDht", "DHT", "Finds peers without the trackers. Better on.", "bool", ""),
+    scf("btEnablePex", "Peer exchange (PEX)", "The connected peers tell of other peers. Better on.", "bool", ""),
+    scf("btEnableLsd", "Local discovery (LSD)", "Looks for peers on the local network (other torrent programs at home).", "bool", ""),
+    ScField { key: "btEncryptionMode", label: "Encryption", desc: "Allow takes peers with and without encryption. Require can hide the traffic from the operator, with fewer peers.", kind: "select", unit: "", options: SC_ENCRYPTION },
+    scf("btAnonymousMode", "Anonymous mode", "Does not tell the peers and trackers which program this is. There may be fewer peers.", "bool", ""),
+    scf("btAllowMultipleConnectionsPerIp", "Several connections per IP", "Takes more than one peer with the same IP (useful behind NAT).", "bool", ""),
+    scf("btValidateHttpsTrackers", "Check HTTPS trackers", "Checks the certificates of the HTTPS trackers.", "bool", ""),
+    scf("btSsrfMitigation", "SSRF protection", "Keeps trackers and peers from making the server contact addresses of the local network.", "bool", ""),
+    scf("", "Trackers and peer discovery", "", "section", ""),
+    scf("trackersSourceUrl", "Address of the tracker list", "Public list of trackers (one on each line) that the server downloads, tests and sorts by speed. Empty = the default list (ngosang trackers_best).", "text", ""),
+    scf("trackersMax", "Trackers to use from the list", "How many of the fastest trackers are added to each torrent. More trackers = more peers, but more traffic.", "number", ""),
+    scf("trackersRefreshHours", "Renew the list (h)", "Hours between each download and test of the list.", "number", ""),
+    scf("extraTrackers", "More trackers", "Your own trackers, separated by commas, added to every torrent besides the list.", "text", ""),
+    scf("cachedTrackers", "Trackers in use", "The trackers of the list in use now.", "readonly", ""),
+    scf("trackersLastUpdated", "List renewed on", "Last time the list was downloaded and tested.", "readonly", ""),
+    scf("", "Interfaces and ports", "", "section", ""),
+    scf("btListenInterfaces", "Listening interfaces", "Addresses and ports where the server takes peers. E.g. 0.0.0.0:42000-42010,[::]:42000-42010. Open these ports in the router for more peers.", "text", ""),
+    scf("btOutgoingInterfaces", "Outgoing interfaces", "Network card used to connect to the peers (a VPN, for example). Empty = automatic.", "text", ""),
+    scf("btOutgoingPort", "Outgoing port", "First local port used to connect to the peers. 0 = any.", "number", ""),
+    scf("btNumOutgoingPorts", "Number of outgoing ports", "How many ports from the outgoing port on. 0 = any.", "number", ""),
+    scf("", "Torrent proxy", "", "section", ""),
+    ScField { key: "btProxyType", label: "Proxy type", desc: "Sends the torrent traffic through a proxy. None = direct connection.", kind: "select", unit: "", options: SC_PROXY },
+    scf("btProxyHost", "Proxy address", "Name or IP of the proxy.", "text", ""),
+    scf("btProxyPort", "Proxy port", "Port of the proxy.", "number", ""),
+    scf("btProxyUsername", "Proxy user", "Only for the types with a password.", "text", ""),
+    scf("btProxyPassword", "Proxy password", "Only for the types with a password. It is kept on the server.", "password", ""),
+    scf("btProxyHostnames", "Resolve names in the proxy", "The names (trackers) are resolved by the proxy and not by the local DNS.", "bool", ""),
+    scf("btProxyPeerConnections", "Peers through the proxy", "The connections to the peers also go through the proxy.", "bool", ""),
+    scf("btProxyTrackerConnections", "Trackers through the proxy", "The requests to the trackers go through the proxy.", "bool", ""),
+    scf("btProxySendHostInConnect", "Send the name in CONNECT", "For HTTP proxies: sends the name instead of the IP in the CONNECT request.", "bool", ""),
+    scf("", "Remote access and updates", "", "section", ""),
+    scf("remoteHttps", "HTTPS address (IP)", "IP used in the certificate of the server (the https access). Change it only if the IP of the server changes.", "text", ""),
+    scf("autoUpdateEnabled", "Automatic updates", "The server installs the new versions by itself when nobody is watching.", "bool", ""),
+    scf("updateChannel", "Update channel", "stable or beta. It only counts with the automatic updates on.", "text", ""),
+    scf("updateCheckIntervalHours", "Time between checks (h)", "Hours between each search for updates.", "number", ""),
+    scf("", "Information (read only)", "", "section", ""),
+    scf("serverVersion", "Server version", "Version of the server program.", "readonly", ""),
+    scf("appPath", "Program", "Where the program of the server is.", "readonly", ""),
+    scf("cacheRoot", "Cache folder", "Where the films, the .torrent files and the kept subtitles are.", "readonly", ""),
 ];
 
 const SC_GB: f64 = 1024.0 * 1024.0 * 1024.0;
@@ -1236,7 +1273,7 @@ fn sc_norm(v: &serde_json::Value) -> String {
 }
 
 fn sc_transcode_options() -> Vec<(String, serde_json::Value)> {
-    let mut out = vec![("Automático".to_owned(), serde_json::Value::Null)];
+    let mut out = vec![("Automatic".to_owned(), serde_json::Value::Null)];
     for e in SC_ENCODERS.read().map(|l| l.clone()).unwrap_or_default() {
         out.push((e.to_uppercase(), serde_json::Value::String(e)));
     }
@@ -1257,10 +1294,10 @@ fn sc_display(f: &ScField, v: &serde_json::Value) -> String {
         "select" => {
             let n = sc_norm(v);
             match f.key {
-                "btEncryptionMode" => if n.starts_with("req") || n.starts_with("forc") { "Exigir" } else if n.starts_with("dis") { "Desligar" } else { "Permitir" }.to_owned(),
+                "btEncryptionMode" => if n.starts_with("req") || n.starts_with("forc") { "Require" } else if n.starts_with("dis") { "Turn off" } else { "Allow" }.to_owned(),
                 "btProxyType" => {
                     let pw = n.contains("pw") || n.contains("password");
-                    if n.starts_with("socks4") { "SOCKS4" } else if n.starts_with("socks5") { if pw { "SOCKS5 com palavra-passe" } else { "SOCKS5" } } else if n.starts_with("http") { if pw { "HTTP com palavra-passe" } else { "HTTP" } } else { "Nenhum" }.to_owned()
+                    if n.starts_with("socks4") { "SOCKS4" } else if n.starts_with("socks5") { if pw { "SOCKS5 with a password" } else { "SOCKS5" } } else if n.starts_with("http") { if pw { "HTTP with a password" } else { "HTTP" } } else { "None" }.to_owned()
                 }
                 _ => sc_transcode_options().into_iter().find(|(_, val)| val == v).map(|(l, _)| l).unwrap_or_else(|| n.to_uppercase()),
             }
@@ -1325,8 +1362,8 @@ async fn sc_load_settings(client: &reqwest::Client, ui_weak: &slint::Weak<MainWi
             (
                 [
                     f.key.into(),
-                    f.label.into(),
-                    f.desc.into(),
+                    crate::i18n::tr(f.label).into(),
+                    crate::i18n::tr(f.desc).into(),
                     f.kind.into(),
                     if f.kind == "section" { String::new() } else { sc_display(f, v) }.into(),
                 ],
@@ -1336,7 +1373,7 @@ async fn sc_load_settings(client: &reqwest::Client, ui_weak: &slint::Weak<MainWi
         })
         .collect();
     let status = match (&settings, status) {
-        (Err(e), _) => Some(format!("The server did not answer ({e}).")),
+        (Err(e), _) => Some(crate::tr_format!("The server did not answer (%s).", e)),
         (_, s) => s,
     };
     let ui_weak = ui_weak.clone();
@@ -1430,12 +1467,12 @@ fn sc_subtitle_button(central: &serde_json::Value, again: bool) -> (String, Stri
         return Default::default();
     }
     let (label, action) = match central["state"].as_str().unwrap_or("none") {
-        "running" => (format!("Making {}%", central["progress"].as_u64().unwrap_or(0)), ""),
-        "queued" => ("Cancel subtitle".to_string(), "central-cancel"),
-        "done" if again => ("Make again".to_string(), "central-gen"),
-        "done" => ("Subtitle ready".to_string(), ""),
-        "failed" => ("Try again".to_string(), "central-gen"),
-        _ => ("Make subtitle".to_string(), "central-gen"),
+        "running" => (crate::tr_format!("Making %s%", central["progress"].as_u64().unwrap_or(0)), ""),
+        "queued" => (crate::i18n::tr("Cancel subtitle"), "central-cancel"),
+        "done" if again => (crate::i18n::tr("Make again"), "central-gen"),
+        "done" => (crate::i18n::tr("Subtitle ready"), ""),
+        "failed" => (crate::i18n::tr("Try again"), "central-gen"),
+        _ => (crate::i18n::tr("Make subtitle"), "central-gen"),
     };
     (label, action.to_string())
 }
@@ -1465,7 +1502,7 @@ fn sc_charts(sys: &serde_json::Value) -> Vec<crate::ServerChart> {
         let (line, area) = sc_paths(&series(i), max);
         crate::ServerChart { label: label.into(), value: value.into(), sub: sub.into(), line: line.into(), area: area.into(), color: sc_color(color) }
     };
-    let na = || "n/a".to_string();
+    let na = || crate::i18n::tr("n/a");
     let temps = sys["temps"].as_array().map(|a| {
         a.iter()
             .take(3)
@@ -1474,11 +1511,11 @@ fn sc_charts(sys: &serde_json::Value) -> Vec<crate::ServerChart> {
             .join(" · ")
     }).unwrap_or_default();
     vec![
-        mk("CPU", sample[0].map(|v| format!("{v:.0}%")).unwrap_or_else(na), format!("{} threads", sys["cpuCount"].as_u64().unwrap_or(0)), 0, Some(100.0), 0x7b9cff),
-        mk("MEMORY", sample[1].map(|v| format!("{v:.0}%")).unwrap_or_else(na), format!("{} of {}", sc_bytes(sys["memUsed"].as_f64().unwrap_or(0.0)), sc_bytes(sys["memTotal"].as_f64().unwrap_or(0.0))), 1, Some(100.0), 0x3cc47c),
-        mk("GPU", sample[2].map(|v| format!("{v:.0}%")).unwrap_or_else(na), if sys["gpu"].is_null() { "no GPU reading on this server".into() } else if let Some(name) = sys["gpu"]["name"].as_str() { name.to_string() } else { format!("{} of {} MHz", sys["gpu"]["freqMhz"].as_u64().unwrap_or(0), sys["gpu"]["maxMhz"].as_u64().unwrap_or(0)) }, 2, Some(100.0), 0xc77dff),
-        mk("DISK", if sys["disk"].is_null() { na() } else { format!("{} of {}", sc_bytes(sys["disk"]["used"].as_f64().unwrap_or(0.0)), sc_bytes(sys["disk"]["total"].as_f64().unwrap_or(0.0))) }, format!("read {} · write {}", sc_speed(sys["disk"]["readRate"].as_f64().unwrap_or(0.0)), sc_speed(sys["disk"]["writeRate"].as_f64().unwrap_or(0.0))), 3, None, 0xe8c66a),
-        mk("TEMPERATURE", sample[4].map(|v| format!("{v:.0} °C")).unwrap_or_else(na), temps, 4, Some(100.0), 0xff8a5c),
+        mk("CPU", sample[0].map(|v| format!("{v:.0}%")).unwrap_or_else(na), crate::tr_format!("%s threads", sys["cpuCount"].as_u64().unwrap_or(0)), 0, Some(100.0), 0x7b9cff),
+        mk(&crate::i18n::tr("MEMORY"), sample[1].map(|v| format!("{v:.0}%")).unwrap_or_else(na), crate::tr_format!("%s of %s", sc_bytes(sys["memUsed"].as_f64().unwrap_or(0.0)), sc_bytes(sys["memTotal"].as_f64().unwrap_or(0.0))), 1, Some(100.0), 0x3cc47c),
+        mk("GPU", sample[2].map(|v| format!("{v:.0}%")).unwrap_or_else(na), if sys["gpu"].is_null() { crate::i18n::tr("no GPU reading on this server") } else if let Some(name) = sys["gpu"]["name"].as_str() { name.to_string() } else { crate::tr_format!("%s of %s MHz", sys["gpu"]["freqMhz"].as_u64().unwrap_or(0), sys["gpu"]["maxMhz"].as_u64().unwrap_or(0)) }, 2, Some(100.0), 0xc77dff),
+        mk(&crate::i18n::tr("DISK"), if sys["disk"].is_null() { na() } else { crate::tr_format!("%s of %s", sc_bytes(sys["disk"]["used"].as_f64().unwrap_or(0.0)), sc_bytes(sys["disk"]["total"].as_f64().unwrap_or(0.0))) }, crate::tr_format!("read %s · write %s", sc_speed(sys["disk"]["readRate"].as_f64().unwrap_or(0.0)), sc_speed(sys["disk"]["writeRate"].as_f64().unwrap_or(0.0))), 3, None, 0xe8c66a),
+        mk(&crate::i18n::tr("TEMPERATURE"), sample[4].map(|v| format!("{v:.0} °C")).unwrap_or_else(na), temps, 4, Some(100.0), 0xff8a5c),
     ]
 }
 
@@ -1498,14 +1535,14 @@ async fn sc_refresh_extra(client: &reqwest::Client, ui_weak: &slint::Weak<MainWi
             if let Ok(c) = sc_get(client, &format!("{base}/cache/{open}/central")).await {
                 let state = c["state"].as_str().unwrap_or("none").to_string();
                 let lang = c["language"].as_str().map(|l| l.to_uppercase()).unwrap_or_default();
-                let stage = match c["stage"].as_str().unwrap_or("") { "audio" => "extracting the audio", "transcribe" => "transcribing the audio", "translate" => "translating to Portuguese", s => s }.to_string();
+                let stage = match c["stage"].as_str().unwrap_or("") { "audio" => crate::i18n::tr("extracting the audio"), "transcribe" => crate::i18n::tr("transcribing the audio"), "translate" => crate::i18n::tr("translating to Portuguese"), s => s.to_owned() };
                 let text = if c["available"].as_bool() != Some(true) {
-                    "Whisper is not installed on this server.".to_string()
+                    crate::i18n::tr("Whisper is not installed on this server.")
                 } else {
                     match state.as_str() {
-                        "queued" => "Waiting in line (one film at a time).".to_string(),
-                        "running" => format!("Making it: {stage} {}%{}", c["progress"].as_u64().unwrap_or(0), if lang.is_empty() { String::new() } else { format!(" · film in {lang}") }),
-                        "failed" => format!("Failed: {}", c["error"].as_str().unwrap_or("unknown error")),
+                        "queued" => crate::i18n::tr("Waiting in line (one film at a time)."),
+                        "running" => crate::tr_format!("Making it: %s %s%%s", stage, c["progress"].as_u64().unwrap_or(0), if lang.is_empty() { String::new() } else { crate::tr_format!(" · film in %s", lang) }),
+                        "failed" => crate::tr_format!("Failed: %s", c["error"].as_str().unwrap_or("unknown error")),
                         // Each film or episode has its own button: nothing to tell here.
                         _ => String::new(),
                     }
@@ -1560,9 +1597,9 @@ fn sc_show_upload(ui_weak: &slint::Weak<MainWindow>) {
 #[cfg(windows)]
 async fn sc_pick(videos: bool, many: bool) -> Vec<std::path::PathBuf> {
     let dialog = if videos {
-        rfd::AsyncFileDialog::new().set_title("Choose a film").add_filter("Video", &["mkv", "mp4", "avi", "mov", "m4v", "webm", "ts", "wmv", "mpg", "mpeg"])
+        rfd::AsyncFileDialog::new().set_title(crate::i18n::tr("Choose a film")).add_filter(crate::i18n::tr("Video"), &["mkv", "mp4", "avi", "mov", "m4v", "webm", "ts", "wmv", "mpg", "mpeg"])
     } else {
-        rfd::AsyncFileDialog::new().set_title("Choose subtitles").add_filter("Subtitles", &["srt", "vtt", "ass", "ssa", "sub"])
+        rfd::AsyncFileDialog::new().set_title(crate::i18n::tr("Choose subtitles")).add_filter(crate::i18n::tr("Subtitles"), &["srt", "vtt", "ass", "ssa", "sub"])
     };
     if many {
         dialog.pick_files().await.unwrap_or_default().into_iter().map(|f| f.path().to_path_buf()).collect()
@@ -1592,12 +1629,12 @@ async fn sc_upload(ui_weak: &slint::Weak<MainWindow>, url: String, path: &std::p
             let mut l = last.lock().unwrap_or_else(|e| e.into_inner());
             if l.elapsed().as_millis() > 500 || done == total {
                 *l = std::time::Instant::now();
-                sc_set_busy(&ui2, format!("Sending {name2}: {:.0}% ({} of {})", done as f64 / total.max(1) as f64 * 100.0, sc_bytes(done as f64), sc_bytes(total as f64)));
+                sc_set_busy(&ui2, crate::tr_format!("Sending %s: %s% (%s of %s)", name2, format!("{:.0}", done as f64 / total.max(1) as f64 * 100.0), sc_bytes(done as f64), sc_bytes(total as f64)));
             }
         }
         chunk
     });
-    let client = reqwest::Client::builder().connect_timeout(std::time::Duration::from_secs(10)).build().map_err(|e| e.to_string())?;
+    let client = core_env::servers::client_builder().connect_timeout(std::time::Duration::from_secs(10)).build().map_err(|e| e.to_string())?;
     let resp = client
         .post(url)
         .header(reqwest::header::CONTENT_LENGTH, total)
@@ -1626,7 +1663,7 @@ async fn sc_download(ui_weak: &slint::Weak<MainWindow>, url: String, name: &str)
         target = dir.join(format!("{stem} ({n}){ext}"));
         n += 1;
     }
-    let client = reqwest::Client::builder().connect_timeout(std::time::Duration::from_secs(10)).build().map_err(|e| e.to_string())?;
+    let client = core_env::servers::client_builder().connect_timeout(std::time::Duration::from_secs(10)).build().map_err(|e| e.to_string())?;
     let mut resp = client.get(url).send().await.map_err(|e| e.to_string())?;
     if !resp.status().is_success() {
         return Err(resp.text().await.unwrap_or_default());
@@ -1641,7 +1678,7 @@ async fn sc_download(ui_weak: &slint::Weak<MainWindow>, url: String, name: &str)
         done += chunk.len() as u64;
         if last.elapsed().as_millis() > 500 {
             last = std::time::Instant::now();
-            sc_set_busy(ui_weak, format!("Downloading {clean}: {:.0}% ({} of {})", done as f64 / total.max(1) as f64 * 100.0, sc_bytes(done as f64), sc_bytes(total as f64)));
+            sc_set_busy(ui_weak, crate::tr_format!("Downloading %s: %s% (%s of %s)", clean, format!("{:.0}", done as f64 / total.max(1) as f64 * 100.0), sc_bytes(done as f64), sc_bytes(total as f64)));
         }
     }
     file.flush().await.map_err(|e| e.to_string())?;
@@ -1671,24 +1708,24 @@ async fn sc_file_action(client: &reqwest::Client, ui_weak: &slint::Weak<MainWind
         "dl-file" | "dl-sub" => {
             let url = if action == "dl-file" { format!("{base}/cache/{hash}/file/{key}") } else { format!("{base}/cache/{hash}/subtitle?path={}", sc_enc(&key)) };
             let name = if action == "dl-sub" && !name.contains('.') { format!("{name}.srt") } else { name };
-            sc_set_busy(ui_weak, format!("Downloading {name}..."));
+            sc_set_busy(ui_weak, crate::tr_format!("Downloading %s...", name));
             let r = sc_download(ui_weak, url, &name).await;
             sc_set_busy(ui_weak, String::new());
-            Some(match r { Ok(p) => format!("Saved in {}", p.display()), Err(e) => format!("Download failed: {e}") })
+            Some(match r { Ok(p) => crate::tr_format!("Saved in %s", p.display()), Err(e) => crate::tr_format!("Download failed: %s", e) })
         }
         "central-gen" | "central-cancel" => {
             let make = action == "central-gen";
             let file = if key.is_empty() { String::new() } else { format!("?idx={key}") };
             let r = sc_get(client, &format!("{base}/cache/{hash}/central/{}{file}", if make { "generate" } else { "delete" })).await;
             Some(match r {
-                Ok(_) if make => "Portuguese subtitles queued. They take about 25 minutes for each film or episode.".into(),
-                Ok(_) => "Taken out of the queue.".into(),
+                Ok(_) if make => crate::i18n::tr("Portuguese subtitles queued. They take about 25 minutes for each film or episode.").into(),
+                Ok(_) => crate::i18n::tr("Taken out of the queue.").into(),
                 Err(e) => format!("Central Subtitle: {e}"),
             })
         }
         "del-sub" => {
             let r = sc_get(client, &format!("{base}/cache/{hash}/subtitle/delete?path={}", sc_enc(&key))).await;
-            Some(match r { Ok(_) => "Subtitle deleted from the server.".into(), Err(e) => format!("Could not delete the subtitle: {e}") })
+            Some(match r { Ok(_) => crate::i18n::tr("Subtitle deleted from the server.").into(), Err(e) => crate::tr_format!("Could not delete the subtitle: %s", e) })
         }
         "add-subs" => {
             let list = sc_pick(false, true).await;
@@ -1741,9 +1778,9 @@ async fn sc_file_action(client: &reqwest::Client, ui_weak: &slint::Weak<MainWind
                     if let Ok(mut s) = SC_FILM_SUBS.lock() { s.clear(); }
                     sc_show_upload(ui_weak);
                     let _ = crate::db::insert_log("INFO", &format!("Server Config: film {fname} sent to {base} ({ih}), {ok} subtitle(s)")).await;
-                    format!("{fname} is on the server{}.", if subs.is_empty() { String::new() } else { format!(" with {ok} subtitle(s)") })
+                    crate::tr_format!("%s is on the server%s.", fname, if subs.is_empty() { String::new() } else { crate::tr_format!(" with %s subtitle(s)", ok) })
                 }
-                Err(e) => format!("Upload failed: {e}"),
+                Err(e) => crate::tr_format!("Upload failed: %s", e),
             };
             sc_set_busy(ui_weak, String::new());
             Some(status)
@@ -1824,7 +1861,7 @@ fn sync_interface_theme(ui: &MainWindow, settings: &ProfileSettings) {
 }
 
 fn setup_server_config(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, AppModel>>) {
-    let client = reqwest::Client::builder()
+    let client = core_env::servers::client_builder()
         .timeout(std::time::Duration::from_secs(8))
         .build()
         .unwrap_or_default();
@@ -1869,7 +1906,7 @@ fn setup_server_config(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, AppMod
                     let _ = crate::db::insert_log("INFO", &format!("Server Config: {action} {hash} -> {}", if result.is_ok() { "ok" } else { "failed" })).await;
                     if let Err(e) = result {
                         let (_, filter) = sc_view(&ui_weak).await;
-                        sc_refresh(&client, &ui_weak, filter, Some(format!("Could not {action}: {e}"))).await;
+                        sc_refresh(&client, &ui_weak, filter, Some(crate::tr_format!("Could not do it: %s", e))).await;
                         return;
                     }
                 }
@@ -1930,42 +1967,47 @@ fn setup_transcoding_mode(ui: &MainWindow) {
     });
 }
 
-/// Keeps the streaming server chosen in Settings when the account or profile changes:
-/// a new profile comes with the default local server, which would download again locally.
-fn keep_server_choice(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, AppModel>>) {
-    let runtime = runtime.clone();
-    let ui_weak = ui.as_weak();
-    tokio::spawn(async move {
-        loop {
-            let stored = crate::db::get_setting(SERVER_CHOICE_SETTING).await.ok().flatten();
-            if stored.is_none() {
-                // First run with this rule: adopt a remote server in use.
-                let current = runtime.model().ok().map(|m| m.ctx.profile.settings.streaming_server_url.clone());
-                if let Some(c) = current.filter(|c| c.host_str().is_some_and(|h| h != "127.0.0.1" && h != "localhost")) {
-                    let _ = crate::db::set_setting(SERVER_CHOICE_SETTING, c.as_str()).await;
-                }
-            }
-            let stored = match stored { Some(v) => Some(v), None => crate::db::get_setting(SERVER_CHOICE_SETTING).await.ok().flatten() };
-            if let Some(choice) = stored {
-                if let Ok(url) = url::Url::parse(choice.trim()) {
-                    let current = runtime.model().ok().map(|m| m.ctx.profile.settings.streaming_server_url.clone());
-                    if current.is_some_and(|c| c != url) {
-                        tracing::info!(url = %url, "restoring chosen streaming server after profile change");
-                        update_profile_settings(&runtime, |settings| settings.streaming_server_url = url);
-                        let value = choice.trim().trim_end_matches('/').to_owned();
-                        let ui_weak = ui_weak.clone();
-                        let _ = slint::invoke_from_event_loop(move || {
-                            if let Some(ui) = ui_weak.upgrade() { ui.set_server_url(value.into()); }
-                        });
-                    }
-                }
-            }
-            if let Some(current) = runtime.model().ok().map(|m| m.ctx.profile.settings.streaming_server_url.to_string()) {
-                if let Ok(mut base) = SERVER_BASE.write() { *base = current; }
-            }
-            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+/// The base of what is asked to the server in use.
+pub(crate) fn set_server_base(server: &url::Url) {
+    if let Ok(mut base) = SERVER_BASE.write() {
+        server.as_str().clone_into(&mut base);
+    }
+}
+
+/// The server is the one in use from here on, whatever account or profile is active.
+pub(crate) async fn remember_server(
+    runtime: &Arc<Runtime<DesktopEnv, AppModel>>,
+    ui_weak: &slint::Weak<MainWindow>,
+    connector: &Arc<AppServerConnector>,
+    server: &url::Url,
+) {
+    if let Err(error) = crate::db::set_setting(SERVER_CHOICE_SETTING, server.as_str()).await {
+        tracing::warn!(%error, "the server choice was not saved");
+    }
+    change_saved_servers(server.to_string(), true).await;
+    set_server_base(server);
+    connector.set_server_url(server.as_str());
+    runtime.dispatch(RuntimeAction {
+        field: Some(AppModelField::Ctx),
+        action: Action::Ctx(ActionCtx::AddServerUrl(server.clone())),
+    });
+    let address = server.clone();
+    update_profile_settings(runtime, |settings| settings.streaming_server_url = address);
+    let shown = server.as_str().trim_end_matches('/').to_owned();
+    let ui = ui_weak.clone();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(ui) = ui.upgrade() {
+            ui.set_server_url(shown.into());
         }
     });
+    push_server_list(ui_weak.clone());
+    load_server_options(connector.clone(), ui_weak.clone());
+}
+
+/// The server at `old` is the same one as `new`, its address with the certificate.
+pub(crate) async fn replace_server(old: &url::Url, new: &url::Url) {
+    change_saved_servers(old.to_string(), false).await;
+    change_saved_servers(new.to_string(), true).await;
 }
 
 fn setup_account_profiles(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, AppModel>>) {
@@ -2002,11 +2044,11 @@ fn setup_account_profiles(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, App
             tokio::spawn(async move {
                 let Some(key) = current_auth_key(&runtime) else { return };
                 if name.is_empty() {
-                    set_account_status(&ui_weak, "Enter a profile name.".to_owned());
+                    set_account_status(&ui_weak, tr("Enter a profile name."));
                     return;
                 }
                 if !pin.is_empty() && (pin.len() != 4 || !pin.chars().all(|c| c.is_ascii_digit())) {
-                    set_account_status(&ui_weak, "The PIN must have 4 digits.".to_owned());
+                    set_account_status(&ui_weak, tr("The PIN must have 4 digits."));
                     return;
                 }
                 let is_master = runtime.model().ok().and_then(|m| m.ctx.profile.auth.as_ref().map(|_| ())).is_some()
@@ -2023,9 +2065,9 @@ fn setup_account_profiles(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, App
                             let ui_weak = ui_weak.clone();
                             move || if let Some(ui) = ui_weak.upgrade() { ui.set_settings_account_selected_id("".into()); }
                         });
-                        refresh_account_profiles(runtime, ui_weak, Some("Profile saved.".to_owned()));
+                        refresh_account_profiles(runtime, ui_weak, Some(tr("Profile saved.")));
                     }
-                    Err(error) => set_account_status(&ui_weak, format!("Could not save the profile: {error}")),
+                    Err(error) => set_account_status(&ui_weak, tr_with("Could not save the profile: %s", &[&error.to_string()])),
                 }
             });
         }
@@ -2042,7 +2084,7 @@ fn setup_account_profiles(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, App
                 let listed = crate::account_profiles::list(&key).await;
                 let is_master = listed.as_ref().map(|l| l.current_is_master).unwrap_or(false);
                 if listed.as_ref().is_ok_and(|l| l.profiles.iter().any(|p| p.id == id && (p.is_master || p.current))) {
-                    set_account_status(&ui_weak, "The admin profile and the active profile cannot be deleted.".to_owned());
+                    set_account_status(&ui_weak, tr("The main profile and the one in use cannot be deleted."));
                     return;
                 }
                 let master = crate::account_profiles::management_key(&key, is_master).await;
@@ -2052,9 +2094,9 @@ fn setup_account_profiles(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, App
                             let ui_weak = ui_weak.clone();
                             move || if let Some(ui) = ui_weak.upgrade() { ui.set_settings_account_selected_id("".into()); }
                         });
-                        refresh_account_profiles(runtime, ui_weak, Some("Profile deleted.".to_owned()));
+                        refresh_account_profiles(runtime, ui_weak, Some(tr("Profile deleted.")));
                     }
-                    Err(error) => set_account_status(&ui_weak, format!("Could not delete the profile: {error}")),
+                    Err(error) => set_account_status(&ui_weak, tr_with("Could not delete the profile: %s", &[&error.to_string()])),
                 }
             });
         }
@@ -2071,12 +2113,12 @@ fn setup_account_profiles(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, App
                 let listed = match crate::account_profiles::list(&key).await {
                     Ok(listed) => listed,
                     Err(error) => {
-                        set_account_status(&ui_weak, format!("Could not load profiles: {error}"));
+                        set_account_status(&ui_weak, tr_with("Could not load profiles: %s", &[&error.to_string()]));
                         return;
                     }
                 };
                 if listed.current_id == id {
-                    set_account_status(&ui_weak, "This profile is already active.".to_owned());
+                    set_account_status(&ui_weak, tr("This profile is already in use."));
                     return;
                 }
                 let master = crate::account_profiles::management_key(&key, listed.current_is_master).await;
@@ -2087,27 +2129,22 @@ fn setup_account_profiles(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, App
                     crate::account_profiles::authenticate(&master, &id, &pin).await
                 };
                 match token {
-                    Ok(token) => {
-                        tracing::info!(profile_id = %id, "switching Stremio account profile");
-                        // Keep the chosen streaming server: the new profile starts with the default local one.
-                        let kept_server = runtime.model().ok().map(|m| m.ctx.profile.settings.streaming_server_url.clone());
-                        runtime.dispatch(RuntimeAction {
-                            field: None,
-                            action: Action::Ctx(ActionCtx::Authenticate(
-                                stremio_core::types::api::AuthRequest::LoginWithToken { token },
-                            )),
-                        });
-                        let _ = slint::invoke_from_event_loop({
-                            let ui_weak = ui_weak.clone();
-                            move || if let Some(ui) = ui_weak.upgrade() { ui.set_settings_account_selected_id("".into()); }
-                        });
-                        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-                        if let Some(url) = kept_server {
-                            update_profile_settings(&runtime, |settings| settings.streaming_server_url = url);
+                    Ok(token) => match crate::accounts::log_in_with(&token, &id).await {
+                        Ok(()) => {
+                            let _ = slint::invoke_from_event_loop({
+                                let ui_weak = ui_weak.clone();
+                                move || {
+                                    if let Some(ui) = ui_weak.upgrade() {
+                                        ui.set_settings_account_selected_id("".into());
+                                        ui.set_profile_picker_open(false);
+                                    }
+                                }
+                            });
+                            refresh_account_profiles(runtime, ui_weak, Some(tr("Profile switched.")));
                         }
-                        refresh_account_profiles(runtime, ui_weak, Some("Profile switched.".to_owned()));
-                    }
-                    Err(error) => set_account_status(&ui_weak, format!("Could not switch profile: {error}")),
+                        Err(error) => set_account_status(&ui_weak, error.to_string()),
+                    },
+                    Err(error) => set_account_status(&ui_weak, tr_with("Could not switch profile: %s", &[&error.to_string()])),
                 }
             });
         }
@@ -2122,7 +2159,6 @@ pub fn setup(
 ) {
     ui.set_settings_interface_language_options(interface_language_options());
     setup_account_profiles(ui, runtime);
-    keep_server_choice(ui, runtime);
     setup_transcoding_mode(ui);
     setup_server_config(ui, runtime);
     setup_interface_theme(ui, runtime);
@@ -2152,7 +2188,7 @@ pub fn setup(
             SpatialAudioMode::SurroundMatrix
         });
     ui.set_settings_spatial_audio_mode(spatial_audio_mode_label(initial_spatial_audio_mode).into());
-    ui.set_settings_spatial_audio_status("Checking spatial audio support…".into());
+    ui.set_settings_spatial_audio_status(crate::i18n::tr("Checking spatial audio support…").into());
     if let Some(playback) = native_playback {
         playback.set_spatial_audio_mode(initial_spatial_audio_mode);
     }
@@ -2219,7 +2255,9 @@ pub fn setup(
         .ok()
         .map(|model| model.ctx.profile.settings.streaming_server_url.to_string())
         .unwrap_or_else(|| config.server_url.clone());
-    let connector = Arc::new(AppServerConnector::new(server_url));
+    let http_client = core_env::servers::client_builder().build().unwrap_or_default();
+    let connector = Arc::new(AppServerConnector::new(server_url, http_client));
+    crate::accounts::install(ui, runtime, connector.clone());
 
     // Fetch initial streaming server settings and coordinate with Turso DB
     let conn_init = connector.clone();
@@ -2375,9 +2413,7 @@ pub fn setup(
             let rt = runtime.clone();
             let lang = interface_language_code(lang.as_str());
             let locale = map_interface_language_to_locale(&lang);
-            if let Err(error) = slint::select_bundled_translation(locale) {
-                tracing::error!(%error, %locale, "failed to select bundled translation on language change");
-            }
+            crate::i18n::select(locale);
             tokio::spawn(async move {
                 let _ = crate::db::set_setting("interface_language", &lang).await;
                 let _ = crate::db::insert_log(
@@ -2721,7 +2757,7 @@ pub fn setup(
             if mode == SpatialAudioMode::OmniphonySpatial && !omniphony_decoder_available {
                 if let Some(ui) = ui_weak.upgrade() {
                     ui.set_settings_spatial_audio_status(
-                        "Omniphony 3D requires the patched libmpv runtime".into(),
+                        crate::i18n::tr("Omniphony 3D requires the patched libmpv runtime").into(),
                     );
                 }
                 return;
@@ -2733,7 +2769,7 @@ pub fn setup(
                 playback.set_spatial_audio_mode(mode);
             }
             if let Some(ui) = ui_weak.upgrade() {
-                ui.set_settings_spatial_audio_status("Applying spatial audio mode…".into());
+                ui.set_settings_spatial_audio_status(crate::i18n::tr("Applying spatial audio mode…").into());
             }
             tokio::spawn(async move {
                 if let Err(error) =
@@ -2819,28 +2855,6 @@ pub fn setup(
             });
         }
     });
-    ui.on_settings_toggle_trakt({
-        let runtime = runtime.clone();
-        move || {
-            let trakt_state = runtime.model().ok().and_then(|model| {
-                let user_id = model.ctx.profile.auth.as_ref()?.user.id.0.clone();
-                Some((model.ctx.profile.has_trakt::<DesktopEnv>(), user_id))
-            });
-            let Some((has_trakt, user_id)) = trakt_state else {
-                return;
-            };
-            if has_trakt {
-                runtime.dispatch(RuntimeAction {
-                    field: Some(AppModelField::Ctx),
-                    action: Action::Ctx(ActionCtx::LogoutTrakt),
-                });
-            } else if let Err(error) =
-                open::that(format!("https://www.strem.io/trakt/auth/{user_id}"))
-            {
-                tracing::warn!(%error, "failed to open Trakt authentication");
-            }
-        }
-    });
     ui.on_settings_add_streaming_server_url({
         let runtime = runtime.clone();
         move |value| {
@@ -2853,57 +2867,14 @@ pub fn setup(
         }
     });
     ui.on_settings_select_streaming_server_url({
-        let runtime = runtime.clone();
         let ui_weak = ui.as_weak();
-        let conn = connector.clone();
-        move |value| {
-            let value = value.trim().to_owned();
-            tracing::info!(url = %value, "streaming server selected in settings");
-            match url::Url::parse(&value) {
-                Err(error) => tracing::warn!(url = %value, %error, "invalid streaming server url"),
-                Ok(url) => {
-                let local = crate::local_server::is_local(&url);
-                let runtime = runtime.clone();
-                let ui_weak = ui_weak.clone();
-                let conn = conn.clone();
-                let switch = slint::spawn_local(async move {
-                // The built-in server has to answer before the app asks it anything.
-                if local
-                    && let Err(error) = crate::local_server::set_wanted(true).await
-                {
-                    tracing::error!(%error, "could not start the built-in streaming server");
-                    if let Some(ui) = ui_weak.upgrade() {
-                        ui.set_error_message(format!("The local server did not start: {error}").into());
-                    }
-                    return;
-                }
-                runtime.dispatch(RuntimeAction {
-                    field: Some(AppModelField::Ctx),
-                    action: Action::Ctx(ActionCtx::AddServerUrl(url.clone())),
-                });
-                update_profile_settings(&runtime, |settings| settings.streaming_server_url = url);
+        move |value| match server_address(&value) {
+            Some(server) => {
+                tokio::spawn(crate::accounts::use_server(server));
+            }
+            None => {
                 if let Some(ui) = ui_weak.upgrade() {
-                    ui.set_server_url(value.trim_end_matches('/').into());
-                }
-                conn.set_server_url(&value);
-                load_server_options(conn.clone(), ui_weak.clone());
-                // Remember the choice for the app, whatever account or profile is active.
-                let choice = value.clone();
-                let ui_list = ui_weak.clone();
-                tokio::spawn(async move {
-                    let _ = crate::db::set_setting(SERVER_CHOICE_SETTING, &choice).await;
-                    change_saved_servers(choice, true).await;
-                    push_server_list(ui_list);
-                });
-                if !local
-                    && let Err(error) = crate::local_server::set_wanted(false).await
-                {
-                    tracing::warn!(%error, "the built-in streaming server did not stop cleanly");
-                }
-                });
-                if let Err(error) = switch {
-                    tracing::error!(%error, "could not change the streaming server");
-                }
+                    ui.set_settings_server_search_status(tr("This is not the address of a server").into());
                 }
             }
         }
@@ -2927,25 +2898,30 @@ pub fn setup(
                     let found = match result {
                         Ok(found) => found,
                         Err(error) => {
-                            ui.set_settings_server_search_status(format!("The search failed: {error}.").into());
+                            ui.set_settings_server_search_status(tr_with("The search failed: %s.", &[&error]).into());
                             return;
                         }
                     };
                     tracing::info!(count = found.len(), "servers found on the network");
                     if found.is_empty() {
-                        ui.set_settings_server_search_status("No central server found. It has to be on and on the same network as this computer.".into());
+                        ui.set_settings_server_search_status(tr("No central server found. It has to be on and on the same network as this computer.").into());
                     }
                     let known: Vec<String> = std::iter::once(ui.get_server_url())
                         .chain(ui.get_settings_streaming_server_urls().iter())
                         .map(|u| u.to_string())
                         .collect();
+                    let any_found = !found.is_empty();
                     let rows: Vec<crate::FoundServerRow> = found
                         .into_iter()
-                        .map(|server| {
-                            let url = crate::lan_search::address_for(&server, &known);
-                            crate::FoundServerRow { name: format!("{} (v{})", server.name, server.version).into(), url: url.into() }
+                        .map(|server| (crate::lan_search::address_for(&server, &known), server))
+                        .filter(|(url, _)| !known.contains(url))
+                        .map(|(url, server)| {
+                            crate::FoundServerRow { name: format!("{} · {} (v{})", server.name, server.ip, server.version).into(), url: url.into() }
                         })
                         .collect();
+                    if any_found && rows.is_empty() {
+                        ui.set_settings_server_search_status(tr("The servers found are already in the list.").into());
+                    }
                     ui.set_settings_found_servers(slint::ModelRc::new(slint::VecModel::from(rows)));
                 });
             });
@@ -3113,7 +3089,7 @@ pub fn setup(
                 if let Ok(logs) = conn.get_logs().await {
                     let content = logs
                         .current_human_log
-                        .unwrap_or_else(|| "No engine logs available.".to_string());
+                        .unwrap_or_else(|| crate::i18n::tr("No engine logs available."));
                     logs_combined.push_str("--- Streaming Server Engine Logs ---\n");
                     logs_combined.push_str(&content);
                 } else {
@@ -3157,16 +3133,14 @@ pub fn sync(
     ui: &MainWindow,
     settings: &ProfileSettings,
     user_id: &str,
-    trakt_authenticated: bool,
     server_urls: &ServerUrlsBucket,
     streaming_settings: Option<&StreamingServerSettings>,
 ) {
     let _span = tracing::info_span!("apply_ui_settings").entered();
     sync_interface_theme(ui, settings);
     let locale = map_interface_language_to_locale(&settings.interface_language);
-    if let Err(error) = slint::select_bundled_translation(locale) {
-        tracing::error!(%error, %locale, "failed to select bundled translation on sync");
-    }
+    crate::i18n::select(locale);
+    ui.global::<crate::Words>().set_language(locale.into());
     ui.set_settings_interface_language(language_display(&settings.interface_language).into());
     ui.set_settings_subtitles_language(
         settings
@@ -3218,7 +3192,6 @@ pub fn sync(
         ui.set_settings_subtitles_outline_color(color);
     }
     ui.set_settings_user_id(user_id.into());
-    ui.set_settings_trakt_authenticated(trakt_authenticated);
 
     let mut urls = server_urls
         .items
@@ -3234,6 +3207,7 @@ pub fn sync(
     urls.retain(|u| !removed.contains(u) || is_local_server(u));
     urls.sort_unstable();
     urls.dedup();
+    keep_one_address(&mut urls);
     ui.set_settings_streaming_server_urls(slint::ModelRc::new(slint::VecModel::from(
         urls.into_iter()
             .map(slint::SharedString::from)
@@ -3283,15 +3257,18 @@ pub fn sync_data_export(
         }
         Some(Loadable::Ready(url)) => {
             ui.set_settings_export_loading(false);
-            match open::that(url.as_str()) {
-                Ok(()) => {
+            // The core has the address of another service, and the browser does not know the
+            // certificate of the server.
+            let address = core_env::servers::resolve(url.as_str());
+            match open::that(address.as_deref().unwrap_or_default()) {
+                Ok(()) if address.is_some() => {
                     ui.set_settings_export_state(3);
                     ui.set_settings_export_detail("".into());
                 }
-                Err(error) => {
-                    tracing::error!(%error, %url, "failed to open data export");
+                result => {
+                    tracing::error!(?result, "failed to open data export");
                     ui.set_settings_export_state(4);
-                    ui.set_settings_export_detail(url.as_str().into());
+                    ui.set_settings_export_detail(address.unwrap_or_default().into());
                 }
             }
             runtime.dispatch(RuntimeAction {
@@ -3301,8 +3278,9 @@ pub fn sync_data_export(
         }
         Some(Loadable::Err(error)) => {
             ui.set_settings_export_loading(false);
+            tracing::warn!(?error, "the data export failed");
             ui.set_settings_export_state(5);
-            ui.set_settings_export_detail(format!("{error:?}").into());
+            ui.set_settings_export_detail(tr("The server did not answer").into());
         }
     }
 }

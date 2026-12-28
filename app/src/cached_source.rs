@@ -76,7 +76,7 @@ fn chosen(answer: &Value, remembered: &str) -> Option<Value> {
 }
 
 async fn search(server: &Url, media_type: &str, video_id: &str, remembered: &str) -> Option<Value> {
-    let client = reqwest::Client::builder().timeout(TIMEOUT).build().ok()?;
+    let client = core_env::servers::client_builder().timeout(TIMEOUT).build().ok()?;
     let id = format!("{video_id}.json");
     let mut resume = address(server, &["myplaylist", "resume", media_type, &id])?;
     if !remembered.is_empty() {

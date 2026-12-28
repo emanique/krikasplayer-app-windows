@@ -1,0 +1,156 @@
+import { Theme } from "theme.slint";
+import { PillButton } from "components/button.slint";
+
+// The server whose accounts are used, and what the person is asked about it. See src/accounts.rs.
+export global Access {
+    in-out property <string> server-name: "";
+    in-out property <bool> server-local: true;
+    in-out property <bool> secure: false;
+    in-out property <bool> connecting: true;
+    in-out property <bool> ready: false;
+    in-out property <bool> has-accounts: true;
+    // The account used last on this server is being opened again.
+    in-out property <bool> restoring: true;
+    in-out property <string> problem: "";
+    in-out property <bool> certificate-changed: false;
+    // How a server is called in the lists: its address without scheme and port.
+    pure callback name-of(string) -> string;
+    callback retry();
+    callback accept-certificate();
+
+    in-out property <bool> reset-open: false;
+    in-out property <string> reset-email: "";
+    // 0 asks for the code, 1 changes the password, 2 is done.
+    in-out property <int> reset-step: 0;
+    in-out property <string> reset-file: "";
+    in-out property <string> reset-code: "";
+    in-out property <string> reset-error: "";
+    callback ask-reset(string);
+    callback reset(string, string, string);
+
+    public function open-reset(email: string) {
+        root.reset-email = email;
+        root.reset-step = 0;
+        root.reset-code = "";
+        root.reset-error = "";
+        root.reset-open = true;
+    }
+
+    in-out property <bool> offer-open: false;
+    in-out property <string> offer-text: "";
+    in-out property <bool> offer-busy: false;
+    in-out property <string> offer-error: "";
+    callback bring();
+    callback leave-behind();
+}
+
+export component QuestionDialog inherits Rectangle {
+    in property <length> unit: Theme.root-font-size;
+    in property <string> title;
+    in property <string> message;
+    in property <string> problem: "";
+    in property <string> yes;
+    in property <string> no;
+    in property <bool> busy: false;
+    callback accepted();
+    callback refused();
+
+    background: Theme.scrim;
+    TouchArea { }
+
+    Rectangle {
+        width: min(38 * root.unit, parent.width - 2 * root.unit);
+        height: content.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: Theme.border-radius;
+        background: Theme.modal-background;
+        drop-shadow-blur: Theme.outer-glow-blur;
+        drop-shadow-color: Theme.outer-glow-color;
+
+        content := VerticalLayout {
+            width: parent.width;
+            padding: 2 * root.unit;
+            spacing: 1.2 * root.unit;
+
+            Text {
+                text: root.title;
+                color: Theme.text-primary;
+                font-size: 1.4 * root.unit;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.message;
+                color: Theme.text-secondary;
+                font-size: 1.05 * root.unit;
+                wrap: word-wrap;
+            }
+            if (root.problem != "") : Text {
+                text: root.problem;
+                color: Theme.warning;
+                font-size: 1.05 * root.unit;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: root.unit;
+                PillButton {
+                    unit: root.unit;
+                    horizontal-stretch: 1;
+                    label: root.no;
+                    enabled: !root.busy;
+                    clicked => { root.refused(); }
+                }
+                PillButton {
+                    unit: root.unit;
+                    horizontal-stretch: 1;
+                    label: root.yes;
+                    primary: true;
+                    enabled: !root.busy;
+                    clicked => { root.accepted(); }
+                }
+            }
+        }
+    }
+}
+
+export component AccessDialogs inherits Rectangle {
+    in property <length> unit: Theme.root-font-size;
+    background: transparent;
+
+    if (Access.offer-open) : QuestionDialog {
+        width: 100%;
+        height: 100%;
+        unit: root.unit;
+        title: @tr("Bring your things along?");
+        message: Access.offer-text;
+        problem: Access.offer-error;
+        busy: Access.offer-busy;
+        yes: Access.offer-busy ? @tr("Bringing…") : (Access.offer-error != "" ? @tr("Try again") : @tr("Bring"));
+        no: @tr("Not now");
+        accepted => {
+            Access.offer-busy = true;
+            Access.offer-error = "";
+            Access.bring();
+        }
+        refused => {
+            Access.offer-open = false;
+            Access.leave-behind();
+        }
+    }
+
+    if (Access.certificate-changed) : QuestionDialog {
+        width: 100%;
+        height: 100%;
+        unit: root.unit;
+        title: @tr("Is this the same server?");
+        message: @tr("The certificate of the server {} is not the one accepted before. That happens when the server is installed again. If nobody did that, do not accept: another machine may be answering in its place.", Access.server-name);
+        yes: @tr("Accept the new certificate");
+        no: @tr("Do not connect");
+        accepted => {
+            Access.certificate-changed = false;
+            Access.accept-certificate();
+        }
+        refused => { Access.certificate-changed = false; }
+    }
+}

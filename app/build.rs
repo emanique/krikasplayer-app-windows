@@ -10,23 +10,7 @@ fn write_if_changed(path: &std::path::Path, contents: &[u8]) -> std::io::Result<
     std::fs::write(path, contents)
 }
 
-/// Texts where "Stremio" is this app itself: they show "KriKas Player". The others
-/// (account, terms, stremio.com, community add-ons) are about the official service.
-const APP_NAME_KEYS: &[&str] = &[
-    "STORAGE_FULL_TEXT",
-    "UPGRADE",
-    "MANUAL_UPDATE_TITLE",
-    "MANUAL_UPDATE_LINE1",
-    "UPDATER_TITLE",
-    "ABOUT_STREMIO",
-    "EXTERNAL_OPENING_YOUTUBE",
-    "EXTERNAL_OPENING_APP",
-    "CALENDAR_ADDED",
-    "RESTART_REQUIRED_MESSAGE",
-    "TIP_LOCALFILES",
-    "WELCOME_DOWNLOADS_BODY",
-];
-
+/// The shared translations are of another app: here they show the name of this one.
 fn use_app_name(text: &str) -> String {
     text.replace("Stremio", "KriKas Player")
 }
@@ -35,12 +19,31 @@ fn read_json_translation(path: &Path) -> std::io::Result<TranslationMap> {
     let content = std::fs::read_to_string(path)?;
     let mut map: TranslationMap = serde_json::from_str(&content)
         .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
-    for key in APP_NAME_KEYS {
-        if let Some(text) = map.get_mut(*key) {
-            *text = use_app_name(text);
-        }
+    for text in map.values_mut() {
+        *text = use_app_name(text);
     }
     Ok(map)
+}
+
+/// The texts of this app that the shared translations do not have, by language. `src/i18n.rs` uses
+/// the same files.
+const OWN_TRANSLATIONS: &str = "assets/i18n";
+const OWN_LANGUAGES: &[(&str, &str)] = &[
+    ("pt", "por"),
+    ("es", "spa"),
+    ("fr", "fre"),
+    ("it", "ita"),
+    ("de", "ger"),
+    ("ru", "rus"),
+    ("zh", "zho"),
+];
+
+fn read_own_translation(locale: &str) -> std::io::Result<TranslationMap> {
+    let language = locale.split('-').next().unwrap_or_default();
+    let Some((_, name)) = OWN_LANGUAGES.iter().find(|(code, _)| *code == language) else {
+        return Ok(TranslationMap::new());
+    };
+    read_json_translation(&Path::new(OWN_TRANSLATIONS).join(format!("{name}.json")))
 }
 
 fn normalize_placeholders(s: &str) -> String {
@@ -156,6 +159,33 @@ fn generate_po_files(translations_src_dir: &Path, output_dir: &Path) -> std::io:
             escape_po_string(locale)
         );
         let mut written_plain_msgids = BTreeSet::new();
+        let mut own_contexts = BTreeSet::new();
+
+        for (english, translation) in read_own_translation(locale)? {
+            // "CONTEXT|text" is for the texts that the screens name with a key.
+            let (context, english) = match english.split_once('|') {
+                Some((context, text)) => (Some(context), text),
+                None => (None, english.as_str()),
+            };
+            let english = normalize_placeholders(english);
+            let translation = normalize_placeholders(&translation);
+            if english.matches("{}").count() != translation.matches("{}").count() {
+                continue;
+            }
+            let entry = format!(
+                "msgid \"{}\"\nmsgstr \"{}\"\n\n",
+                escape_po_string(&english),
+                escape_po_string(&translation)
+            );
+            match context {
+                Some(context) => {
+                    own_contexts.insert(context.to_owned());
+                    po_content.push_str(&format!("msgctxt \"{}\"\n{entry}", escape_po_string(context)));
+                }
+                None if written_plain_msgids.insert(english) => po_content.push_str(&entry),
+                None => {}
+            }
+        }
 
         for (key, english) in &en_map {
             let Some(translation) = lang_map.get(key) else {
@@ -172,9 +202,11 @@ fn generate_po_files(translations_src_dir: &Path, output_dir: &Path) -> std::io:
             let escaped_key = escape_po_string(key);
             let escaped_english = escape_po_string(&english);
             let escaped_translation = escape_po_string(&translation);
-            po_content.push_str(&format!(
-                "msgctxt \"{escaped_key}\"\nmsgid \"{escaped_english}\"\nmsgstr \"{escaped_translation}\"\n\n"
-            ));
+            if !own_contexts.contains(key.as_str()) {
+                po_content.push_str(&format!(
+                    "msgctxt \"{escaped_key}\"\nmsgid \"{escaped_english}\"\nmsgstr \"{escaped_translation}\"\n\n"
+                ));
+            }
 
             if !duplicate_english.contains(&english) && written_plain_msgids.insert(english) {
                 po_content.push_str(&format!(
@@ -231,6 +263,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let translations_dest_dir = std::path::Path::new(&out_dir).join("translations");
 
     println!("cargo:rerun-if-changed=../vendor/stremio-translations");
+    println!("cargo:rerun-if-changed={OWN_TRANSLATIONS}");
     generate_po_files(translations_src_dir, &translations_dest_dir)?;
 
     // 3. Compile Slint UI with translations in a separate thread with a larger stack size

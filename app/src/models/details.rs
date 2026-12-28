@@ -647,7 +647,7 @@ fn sync_series_details(ui: &MainWindow, meta_item: Option<&MetaItem>, episodes: 
             .iter()
             .map(|v| {
                 let ep_num = v.series_info.as_ref().map(|info| info.episode).unwrap_or(0);
-                slint::SharedString::from(format!("Episode {}: {}", ep_num, v.title))
+                slint::SharedString::from(crate::tr_format!("Episode %s: %s", ep_num, v.title))
             })
             .collect();
 
@@ -830,7 +830,7 @@ pub fn sync(
         let encoded_id: String =
             url::form_urlencoded::byte_serialize(selected.meta_path.id.as_bytes()).collect();
         ui.set_detail_share_url(
-            format!("https://web.stremio.com/#/detail/{encoded_type}/{encoded_id}").into(),
+            share_url(&encoded_type, &encoded_id).into(),
         );
     }
     let Some(presentation) = navigation.details_presentation(selected_id) else {
@@ -1128,7 +1128,7 @@ pub fn sync(
                 let title = &video.title;
                 let released_str = video
                     .released
-                    .map(|dt| dt.format("%b %d, %Y").to_string())
+                    .map(|date| crate::i18n::date(&date))
                     .unwrap_or_default();
 
                 if !search_query.is_empty() {
@@ -1212,6 +1212,19 @@ pub fn sync(
         }
 
         sync_series_details(ui, Some(meta_item), &videos_for_active_season);
+    }
+}
+
+/// The page of a title in the web player of the server, or on IMDb with the server built in the app,
+/// which nobody else can open.
+fn share_url(encoded_type: &str, encoded_id: &str) -> String {
+    match core_env::servers::accounts_server() {
+        Some(server) if !crate::local_server::is_local(&server) => {
+            let server = core_env::servers::plain_address(server.as_str());
+            format!("{}/web/#/detail/{encoded_type}/{encoded_id}", server.trim_end_matches('/'))
+        }
+        _ if encoded_id.starts_with("tt") => format!("https://www.imdb.com/title/{encoded_id}/"),
+        _ => String::new(),
     }
 }
 

@@ -557,11 +557,16 @@ fn load_source(
     } else {
         0.0
     };
-    let load_options = format!("start={start:.6},pause=no");
+    let (url, header) = crate::address::to_mpv(&source.url);
+    let mut load_options = format!("start={start:.6},pause=no");
+    if let Some(header) = header {
+        load_options.push(',');
+        load_options.push_str(&header);
+    }
     // MPV 0.38 and newer place the playlist index before per-file options:
     // loadfile <url> <flags> <index> <options>.
     client
-        .command(&["loadfile", &source.url, "replace", "-1", &load_options])
+        .command(&["loadfile", &url, "replace", "-1", &load_options])
         .map_err(|error| PreviewUnavailableReason::LoadFailed(error.to_string()))?;
     match wait_for_event(
         client,

@@ -51,7 +51,7 @@ component CrashActionButton inherits ButtonSurface {
 }
 
 export component CrashDialog inherits Window {
-    title: "KriKas Player closed unexpectedly";
+    title: @tr("KriKas Player closed unexpectedly");
     icon: @image-url("assets/images/app_icon.png");
     width: 680px;
     height: 480px;
@@ -114,13 +114,13 @@ export component CrashDialog inherits Window {
                 alignment: center;
 
                 Text {
-                    text: "KriKas Player closed unexpectedly";
+                    text: @tr("KriKas Player closed unexpectedly");
                     font-size: 16.5px;
                     font-weight: 700;
                     color: Theme.primary-foreground;
                 }
                 Text {
-                    text: "A diagnostic crash dump and log have been saved to your local drive.";
+                    text: @tr("A diagnostic crash dump and log have been saved to your local drive.");
                     font-size: 12.5px;
                     color: Theme.text-secondary;
                 }
@@ -141,7 +141,7 @@ export component CrashDialog inherits Window {
 
                 Text {
                     vertical-stretch: 0;
-                    text: "Version: " + root.app-version + (root.build-version != "" ? " (" + root.build-version + ")" : "");
+                    text: @tr("Version: ") + root.app-version + (root.build-version != "" ? " (" + root.build-version + ")" : "");
                     font-size: 12px;
                     font-weight: 600;
                     color: Theme.text-secondary;
@@ -151,7 +151,7 @@ export component CrashDialog inherits Window {
                     spacing: 4px;
                     vertical-stretch: 0;
                     Text {
-                        text: "Crash Dump File:";
+                        text: @tr("Crash Dump File:");
                         font-size: 11px;
                         font-weight: 600;
                         color: Theme.text-muted;
@@ -168,7 +168,7 @@ export component CrashDialog inherits Window {
                             padding: 8px;
                             Text {
                                 horizontal-stretch: 1;
-                                text: root.dump-path != "" ? root.dump-path : "No minidump written";
+                                text: root.dump-path != "" ? root.dump-path : @tr("No minidump written");
                                 font-size: 11px;
                                 color: Theme.primary-foreground;
                                 wrap: char-wrap;
@@ -181,7 +181,7 @@ export component CrashDialog inherits Window {
                     spacing: 4px;
                     vertical-stretch: 0;
                     Text {
-                        text: "Application Log:";
+                        text: @tr("Application Log:");
                         font-size: 11px;
                         font-weight: 600;
                         color: Theme.text-muted;
@@ -198,7 +198,7 @@ export component CrashDialog inherits Window {
                             padding: 8px;
                             Text {
                                 horizontal-stretch: 1;
-                                text: root.log-path != "" ? root.log-path : "No application log available";
+                                text: root.log-path != "" ? root.log-path : @tr("No application log available");
                                 font-size: 11px;
                                 color: Theme.primary-foreground;
                                 wrap: char-wrap;
@@ -212,7 +212,7 @@ export component CrashDialog inherits Window {
                     vertical-stretch: 1;
 
                     Text {
-                        text: "Details:";
+                        text: @tr("Details:");
                         font-size: 11px;
                         font-weight: 600;
                         color: Theme.text-muted;
@@ -264,19 +264,19 @@ export component CrashDialog inherits Window {
                 alignment: start;
 
                 CrashActionButton {
-                    text: "Report on GitHub";
+                    text: @tr("Report on GitHub");
                     icon: @image-url("assets/images/icons/open-in-browser.svg");
                     clicked => { root.report-github(); }
                 }
 
                 CrashActionButton {
-                    text: root.copied-notification ? "Copied!" : "Copy Report";
+                    text: root.copied-notification ? @tr("Copied!") : @tr("Copy Report");
                     icon: @image-url("assets/images/icons/edit.svg");
                     clicked => { root.copy-report(); }
                 }
 
                 CrashActionButton {
-                    text: "Open Folder";
+                    text: @tr("Open Folder");
                     icon: @image-url("assets/images/icons/local-import.svg");
                     clicked => { root.open-folder(); }
                 }
@@ -288,12 +288,12 @@ export component CrashDialog inherits Window {
                 alignment: end;
 
                 CrashActionButton {
-                    text: "Close";
+                    text: @tr("Close");
                     clicked => { root.close-dialog(); }
                 }
 
                 CrashActionButton {
-                    text: "Restart App";
+                    text: @tr("Restart App");
                     primary: true;
                     icon: @image-url("assets/images/icons/reset.svg");
                     clicked => { root.restart-app(); }

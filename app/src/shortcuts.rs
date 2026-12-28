@@ -774,7 +774,7 @@ fn project_hotkeys(ui: &MainWindow, config: &Arc<RwLock<HotkeyConfig>>) {
         .iter()
         .map(|binding| crate::HotkeyItem {
             id: action_id(binding.action).into(),
-            label: action_label(binding.action).into(),
+            label: crate::i18n::tr(action_label(binding.action)).into(),
             context: match binding.context {
                 HotkeyContext::Global => "Global",
                 HotkeyContext::Player => "Player",

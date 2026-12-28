@@ -494,6 +494,16 @@ pub fn start_event_loop(
                         && active_tab == 6;
                     let local_search_sync_needed = fields.contains(&AppModelField::LocalSearch);
                     let player_sync_needed = fields.contains(&AppModelField::Player);
+                    if player_sync_needed {
+                        match &model.player.selected {
+                            Some(selected) => crate::last_source::save(
+                                model.ctx.profile.auth.as_ref().map(|auth| auth.key.0.clone()),
+                                selected,
+                            ),
+                            None => crate::last_source::closed(),
+                        }
+                        crate::channel_guide::watch(&ui_weak, model.player.selected.as_ref());
+                    }
                     let streaming_stats_sync_needed =
                         first_render || fields.contains(&AppModelField::StreamingServer);
 
@@ -553,7 +563,6 @@ pub fn start_event_loop(
                                 .as_ref()
                                 .map(|auth| auth.user.id.0.clone())
                                 .unwrap_or_default(),
-                            model.ctx.profile.has_trakt::<DesktopEnv>(),
                             model.ctx.streaming_server_urls.clone(),
                             match &model.streaming_server.settings {
                                 Loadable::Ready(settings) => Some(settings.clone()),
@@ -707,7 +716,6 @@ pub fn start_event_loop(
                         let _ui_span = tracing::debug_span!("UI_Thread_Sync").entered();
                         if let Some(ui) = ui_weak_clone.upgrade() {
                             if let Some((email, avatar_url)) = auth_update.as_ref() {
-                                let current_username = ui.get_username().to_string();
                                 if !email.is_empty() {
                                     ui.set_username(email.as_str().into());
                                     let avatar_letter = email
@@ -732,7 +740,7 @@ pub fn start_event_loop(
                                     } else {
                                         ui.set_has_avatar_image(false);
                                     }
-                                } else if current_username != "Guest" {
+                                } else {
                                     ui.set_username("".into());
                                     ui.set_has_avatar_image(false);
                                 }
@@ -1005,7 +1013,6 @@ pub fn start_event_loop(
                                 && let Some((
                                     settings,
                                     user_id,
-                                    trakt_authenticated,
                                     server_urls,
                                     streaming_settings,
                                 )) = &settings_cloned
@@ -1014,7 +1021,6 @@ pub fn start_event_loop(
                                     &ui,
                                     settings,
                                     user_id,
-                                    *trakt_authenticated,
                                     server_urls,
                                     streaming_settings.as_ref(),
                                 );
@@ -1044,21 +1050,20 @@ pub fn start_event_loop(
 }
 
 fn handle_core_event(event: Event, ui_weak: &slint::Weak<MainWindow>) {
-    if let Event::Error { error, .. } = &event {
+    // Core event payloads can contain credentials, profile identifiers, and very large library ID
+    // lists, so only their kind is logged.
+    if matches!(event, Event::Error { .. }) {
         tracing::warn!("core error event received");
-        let ui_weak = ui_weak.clone();
-        let message = format!("{error:?}");
-        let _ = slint::invoke_from_event_loop(move || {
-            if let Some(ui) = ui_weak.upgrade() {
-                ui.set_error_message(message.into());
-                ui.set_loading(false);
-                ui.set_details_loading(false);
-            }
-        });
-    } else {
-        // Core event payloads can contain credentials, profile identifiers,
-        // and very large library ID lists. The state projections below provide
-        // actionable diagnostics without serializing those payloads to disk.
-        tracing::debug!("core event received");
     }
+    let Some(message) = crate::accounts::on_core_event(&event) else {
+        return;
+    };
+    let ui_weak = ui_weak.clone();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(ui) = ui_weak.upgrade() {
+            ui.set_error_message(message.into());
+            ui.set_loading(false);
+            ui.set_details_loading(false);
+        }
+    });
 }

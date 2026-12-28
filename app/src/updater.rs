@@ -482,7 +482,7 @@ fn release_notes_text(release: &Release) -> String {
         .as_deref()
         .map(str::trim)
         .filter(|notes| !notes.is_empty())
-        .unwrap_or("This update includes fixes and improvements.");
+        .map_or_else(|| crate::i18n::tr("This update includes fixes and improvements."), ToOwned::to_owned);
 
     let mut chars = notes.chars();
     let shortened = chars.by_ref().take(6_000).collect::<String>();

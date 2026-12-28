@@ -741,19 +741,19 @@ export component DetailsPage inherits Rectangle {
                 border-color: Theme.accent;
                 clip: true;
 
-                if (root.username == "" || root.username == "Guest") : Image {
+                if (root.username == "") : Image {
                     width: parent.width;
                     height: parent.height;
                     source: root.anonymous-icon;
                     image-fit: cover;
                 }
-                if (root.username != "" && root.username != "Guest" && root.has-avatar-image) : Image {
+                if (root.username != "" && root.has-avatar-image) : Image {
                     width: parent.width;
                     height: parent.height;
                     source: root.avatar-image;
                     image-fit: cover;
                 }
-                if (root.username != "" && root.username != "Guest" && !root.has-avatar-image) : Image {
+                if (root.username != "" && !root.has-avatar-image) : Image {
                     width: parent.width;
                     height: parent.height;
                     source: root.default-avatar-icon;

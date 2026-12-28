@@ -40,7 +40,7 @@ pub async fn run_speed_test(
     disclosure: SpeedTestDisclosure,
 ) -> Result<SpeedTestResult, NetworkToolError> {
     const MAX_BYTES: u64 = 64 * 1024 * 1024;
-    let client = reqwest::Client::builder()
+    let client = core_env::servers::client_builder()
         .timeout(Duration::from_secs(30))
         .user_agent("Stremio-Native/1")
         .build()

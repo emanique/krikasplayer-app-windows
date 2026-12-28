@@ -4,6 +4,9 @@ use anyhow::{Context, Result};
 use playback_mpv::VideoShaderUnsupportedReason;
 use tracing::{info, warn};
 
+use crate::i18n::tr;
+use crate::tr_format;
+
 pub const SHADER_PRESET_COUNT: usize = 8;
 
 const MODE_A_PATHS: &[&str] = &[
@@ -367,9 +370,10 @@ impl ShaderCoordinator {
         if request.preset != ShaderPreset::Off {
             self.rejected[request.preset.index()] = true;
         }
-        self.rejection_message = Some(format!(
-            "Could not enable {}: {message}. Playing without upscaling.",
-            request.preset.display_name()
+        self.rejection_message = Some(tr_format!(
+            "Could not enable %s: %s. Playing without upscaling.",
+            request.preset.display_name(),
+            message
         ));
         Some(self.reconcile())
     }
@@ -430,8 +434,13 @@ impl ShaderCoordinator {
         }
 
         let status = match self.capability {
-            ShaderContextCapability::Pending => "Checking GPU support…".to_owned(),
-            ShaderContextCapability::Unsupported(reason) => reason.to_string(),
+            ShaderContextCapability::Pending => tr("Checking GPU support…"),
+            ShaderContextCapability::Unsupported(reason) => match reason {
+                VideoShaderUnsupportedReason::EmbeddedProfile => tr("Upscaling needs desktop OpenGL 3.3 or newer, and this computer has OpenGL ES."),
+                VideoShaderUnsupportedReason::VersionTooOld { major, minor } => {
+                    tr_format!("Upscaling needs OpenGL 3.3 or newer, and this computer has %s.", format!("{major}.{minor}"))
+                }
+            },
             ShaderContextCapability::Supported => self.supported_status(),
         };
         ShaderUiProjection {
@@ -446,23 +455,23 @@ impl ShaderCoordinator {
             return message.clone();
         }
         if self.downloading {
-            return "Downloading Anime4K shaders… FSR remains available.".to_owned();
+            return tr("Downloading Anime4K shaders… FSR remains available.");
         }
         if let Some(error) = &self.download_error {
-            return format!("Anime4K download failed: {error}. FSR remains available.");
+            return tr_format!("Anime4K download failed: %s. FSR remains available.", error);
         }
         if self.desired != ShaderPreset::Off && !self.readiness[self.desired.index()] {
-            return format!(
-                "{} files are not ready. Playing without upscaling.",
+            return tr_format!(
+                "%s files are not ready. Playing without upscaling.",
                 self.desired.display_name()
             );
         }
         if self.in_flight.is_some() {
-            return format!("Applying {}…", self.target_preset().display_name());
+            return tr_format!("Applying %s…", self.target_preset().display_name());
         }
         match self.actual.unwrap_or(ShaderPreset::Off) {
-            ShaderPreset::Off => "Upscaling is off.".to_owned(),
-            preset => format!("Active: {}", preset.display_name()),
+            ShaderPreset::Off => tr("Upscaling is off."),
+            preset => tr_format!("Active: %s", preset.display_name()),
         }
     }
 }

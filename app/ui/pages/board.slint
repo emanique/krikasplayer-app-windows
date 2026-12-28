@@ -49,16 +49,16 @@ component StreamingServerWarning inherits Rectangle {
         }
 
         PillButton {
-            width: 7 * root.unit;
+            width: 10 * root.unit;
             height: 3 * root.unit;
             unit: root.unit;
-            label: @tr("Install");
+            label: @tr("Try again");
             surface-color: Theme.background.with-alpha(0.28);
             hover-color: Theme.background.with-alpha(0.45);
             clicked => { root.dismiss(); }
         }
         PillButton {
-            width: 7 * root.unit;
+            width: 8 * root.unit;
             height: 3 * root.unit;
             unit: root.unit;
             label: @tr("Later");
@@ -101,7 +101,7 @@ export component BoardPage inherits Rectangle {
     callback open-server-settings;
 
     in property <length> unit: Theme.root-font-size;
-    property <length> card-width: 12 * root.unit;
+    property <length> card-width: 9.6 * root.unit;
     property <length> card-height: (root.card-width - 2 * root.unit) * Theme.poster-shape-ratio + 6 * root.unit;
 
     property <length> featured-height: clamp(root.height * 0.42, 230px, 460px);
@@ -116,7 +116,7 @@ export component BoardPage inherits Rectangle {
         for _catalog in [0, 1, 2] : MetaRowPlaceholder {
             width: parent.width;
             unit: root.unit;
-            item-width: max(9 * root.unit, root.card-width - 2 * root.unit);
+            item-width: max(7 * root.unit, root.card-width - 2 * root.unit);
         }
     }
 

@@ -80,6 +80,9 @@ export component MediaCard inherits Rectangle {
         : (root.poster-shape == "square"
             ? root.poster-width
             : root.poster-width * Theme.poster-shape-ratio);
+    // Channels bring a logo of any shape, or none: never cut, and never on a dark card.
+    property <bool> is-channel: root.item.media-type == "tv" || root.item.media-type == "channel";
+    property <bool> has-poster: root.item.poster.width > 0 && (!root.enable-lazy-loading || root.is-visible);
     property <bool> highlighted: card-button.has-hover || card-button.has-focus
         || root.selected || root.menu-open;
 
@@ -193,22 +196,47 @@ export component MediaCard inherits Rectangle {
         border-bottom-left-radius: Theme.card-short;
         clip: true;
 
-        if (root.item.poster.width == 0 || (root.enable-lazy-loading && !root.is-visible)) : Image {
+        if (root.is-channel) : Rectangle {
+            background: root.has-poster
+                ? @linear-gradient(160deg, #a79fb8 0%, #6f6684 100%)
+                : @linear-gradient(160deg, #ffb35c 0%, #f0642a 100%);
+        }
+
+        // The generic image of a channel.
+        if (root.is-channel && !root.has-poster) : Image {
+            property <length> side: 0.5 * min(parent.width, parent.height);
+            x: (parent.width - self.width) / 2;
+            y: root.show-play-button ? 0.06 * parent.height : (parent.height - self.height) / 2;
+            width: root.show-play-button ? 0.7 * self.side : self.side;
+            height: self.width;
+            source: @image-url("../assets/images/icons/tv.svg");
+            colorize: white;
+            image-fit: contain;
+        }
+
+        if (root.is-channel && root.has-poster) : Image {
+            x: 0.1 * parent.width;
+            y: 0.1 * parent.height;
+            width: 0.8 * parent.width;
+            height: 0.8 * parent.height;
+            source: root.item.poster;
+            image-fit: contain;
+        }
+
+        if (!root.is-channel && !root.has-poster) : Image {
             x: parent.width * 0.1;
             y: parent.height * 0.25;
             width: 80%;
             height: 50%;
             source: root.item.media-type == "series" ? @image-url("../assets/images/icons/series.svg")
-                : (root.item.media-type == "channel" ? @image-url("../assets/images/icons/channels.svg")
-                : (root.item.media-type == "tv" ? @image-url("../assets/images/icons/tv.svg")
                 : (root.item.media-type == "anime" ? @image-url("../assets/images/icons/anime.svg")
-                : root.fallback-icon-source)));
+                : root.fallback-icon-source);
             colorize: Theme.primary-foreground;
             opacity: 0.2;
             image-fit: contain;
         }
 
-        if (root.item.poster.width > 0 && (!root.enable-lazy-loading || root.is-visible)) : Image {
+        if (!root.is-channel && root.has-poster) : Image {
             source: root.item.poster;
             x: 0px;
             y: 0px;
@@ -270,8 +298,8 @@ export component MediaCard inherits Rectangle {
         if (root.show-play-button) : play-button := ButtonSurface {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            width: 4 * root.unit;
-            height: 4 * root.unit;
+            width: 3.2 * root.unit;
+            height: 3.2 * root.unit;
             border-radius: self.width / 2;
             border-width: root.highlighted ? 0px : 0.15 * root.unit;
             border-color: Theme.primary-foreground;
@@ -284,15 +312,16 @@ export component MediaCard inherits Rectangle {
             Image {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                width: 2.25 * root.unit;
-                height: 2.25 * root.unit;
+                width: 1.8 * root.unit;
+                height: 1.8 * root.unit;
                 source: @image-url("../assets/images/icons/play.svg");
                 colorize: root.highlighted ? Theme.on-accent : Theme.primary-foreground;
                 image-fit: contain;
             }
         }
 
-        if (root.item.show-progress) : Rectangle {
+        // What is live has no point where the person stopped.
+        if (root.item.show-progress && !root.is-channel) : Rectangle {
             x: root.unit;
             y: parent.height - 1.45 * root.unit;
             width: parent.width - 2 * root.unit;

@@ -1,3 +1,4 @@
+import { Words } from "../words.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { PillButton } from "button.slint";
@@ -39,7 +40,7 @@ export component ProfileManager inherits VerticalLayout {
     for profile in root.profiles : SettingsOption {
         unit: root.unit;
         label: profile.name;
-        description: profile.role + (profile.id == root.active-id ? " · " + @tr("Active Profile") : "");
+        description: Words.tr(profile.role) + (profile.id == root.active-id ? " · " + @tr("Active Profile") : "");
         PillButton {
             width: 16 * root.unit;
             unit: root.unit;

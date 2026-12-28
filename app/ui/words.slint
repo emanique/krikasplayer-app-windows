@@ -1,0 +1,9 @@
+// Texts that are only known while the app runs, such as the options of a list. See src/i18n.rs.
+export global Words {
+    // Read by `tr`, so that the texts change with the language.
+    in property <string> language: "";
+    pure callback translate(string, string) -> string;
+    public pure function tr(text: string) -> string {
+        return root.translate(text, root.language);
+    }
+}

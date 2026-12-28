@@ -575,7 +575,7 @@ fn central_live_tick(
     let old_id = active.clone();
     let controller = controller.clone();
     runtime_handle.spawn(async move {
-        let body = match reqwest::Client::builder()
+        let body = match core_env::servers::client_builder()
             .timeout(Duration::from_secs(15))
             .build()
         {
@@ -790,10 +790,7 @@ fn player_episode_selector_projection(
         .as_ref()
         .map(|video| {
             let base_title = if video.title.is_empty() {
-                format!(
-                    "Episode {}",
-                    video.series_info.as_ref().map(|i| i.episode).unwrap_or(1)
-                )
+                crate::tr_format!("Episode %s", video.series_info.as_ref().map(|i| i.episode).unwrap_or(1))
             } else {
                 video.title.clone()
             };
@@ -842,7 +839,7 @@ fn player_episode_selector_projection(
                 .unwrap_or_default();
             let released = video
                 .released
-                .map(|date| date.format("%b %d, %Y").to_string())
+                .map(|date| crate::i18n::date(&date))
                 .unwrap_or_default();
             let thumbnail_url = video
                 .thumbnail
@@ -1444,11 +1441,11 @@ impl NativePlaybackBridge {
         title: &str,
     ) {
         let Some(url) = path.to_str().map(ToOwned::to_owned) else {
-            ui.set_error_message("The local media path is not valid Unicode.".into());
+            ui.set_error_message(crate::i18n::tr("The local media path is not valid Unicode.").into());
             return;
         };
         if !path.is_file() {
-            ui.set_error_message("The downloaded media file is no longer available.".into());
+            ui.set_error_message(crate::i18n::tr("The downloaded media file is no longer available.").into());
             return;
         }
         {
@@ -1473,7 +1470,7 @@ impl NativePlaybackBridge {
         }
         navigation.dispatch_and_project(ui, NavigationIntent::OpenPlayer);
         ui.set_player_title(title.into());
-        ui.set_player_stream_name("Local media".into());
+        ui.set_player_stream_name(crate::i18n::tr("Local media").into());
         ui.set_player_is_series(false);
         ui.set_player_loading(true);
         ui.set_player_error("".into());
@@ -1488,6 +1485,7 @@ impl NativePlaybackBridge {
         log_command(self.controller.send(PlaybackCommand::Load {
             url,
             start_at: None,
+            live: false,
         }));
     }
 
@@ -1642,26 +1640,27 @@ impl NativePlaybackBridge {
         }
         let route_revision = navigation.snapshot().revision;
         self.sync_statistics_poll(player);
-        if let Some(ui_upgraded) = ui.upgrade() {
-            let info_hash = match player.selected.as_ref().map(|selected| &selected.stream.source) {
-                Some(StreamSource::Torrent { info_hash, .. }) => hex::encode(info_hash),
-                _ => String::new(),
-            };
-            if ui_upgraded.get_player_info_hash().as_str() != info_hash {
-                ui_upgraded.set_player_info_hash(info_hash.into());
+        let info_hash = match player.selected.as_ref().map(|selected| &selected.stream.source) {
+            Some(StreamSource::Torrent { info_hash, .. }) => hex::encode(info_hash),
+            _ => String::new(),
+        };
+        let title = {
+            let model = self.core.model().ok();
+            format_player_title(player, model.as_ref().map(|model| &model.ctx.library))
+        };
+        // This is not the thread of the interface, where alone the window can be reached.
+        let _ = ui.upgrade_in_event_loop(move |ui| {
+            if ui.get_player_info_hash().as_str() != info_hash {
+                ui.set_player_info_hash(info_hash.into());
             }
-            let model_guard = self.core.model().ok();
-            let library = model_guard.as_ref().map(|m| &m.ctx.library);
-            if let Some(formatted_title) = format_player_title(player, library)
-                && ui_upgraded.get_player_title().as_str() != formatted_title
-            {
-                ui_upgraded.set_player_title(formatted_title.into());
+            if let Some(title) = title.filter(|title| ui.get_player_title().as_str() != title) {
+                ui.set_player_title(title.into());
             }
-        }
+        });
         let Some(Loadable::Ready((stream_urls, converted))) = player.stream.as_ref() else {
             self.sync_episode_selector(player, streams, ui);
             if let Some(Loadable::Err(error)) = player.stream.as_ref() {
-                show_player_error(ui, format!("Could not resolve this stream: {error}"));
+                show_player_error(ui, crate::tr_format!("Could not resolve this stream: %s", error));
             }
             return;
         };
@@ -1670,14 +1669,15 @@ impl NativePlaybackBridge {
         else {
             show_player_error(
                 ui,
-                "This stream does not provide a playable URL.".to_owned(),
+                crate::i18n::tr("This stream does not provide a playable URL."),
             );
             return;
         };
 
         // Transcoding mode "Central server": start with the original file; playback moves to
         // the server HLS only when this device cannot decode it (see switch_to_server_hls).
-        let resume_at = resume_time(player);
+        let live = crate::channel_guide::is_channel(player.selected.as_ref());
+        let resume_at = if live { None } else { resume_time(player) };
         let pending_load = {
             let mut session = lock_session(&self.session);
             if navigation.snapshot().revision != route_revision || !navigation.is_player_visible() {
@@ -1736,7 +1736,7 @@ impl NativePlaybackBridge {
             self.thumbnails.begin_load(generation);
             send_or_show(
                 &self.controller,
-                PlaybackCommand::Load { url, start_at },
+                PlaybackCommand::Load { url, start_at, live },
                 ui,
             );
             let ui_for_update = ui.clone();
@@ -1803,7 +1803,14 @@ impl NativePlaybackBridge {
             let core = core.clone();
             move |progress| {
                 let state = read_state(&state).clone();
-                let time = state.duration * f64::from(progress.clamp(0.0, 1.0));
+                let progress = f64::from(progress.clamp(0.0, 1.0));
+                if state.live {
+                    if let Some(window) = state.live_window {
+                        log_command(controller.send(PlaybackCommand::SeekAbsolute(window.at(progress))));
+                    }
+                    return;
+                }
+                let time = state.duration * progress;
                 log_command(controller.send(PlaybackCommand::SeekAbsolute(time)));
                 lock_session(&session).last_time = time.round().max(0.0) as u64;
                 dispatch_player(
@@ -1817,6 +1824,21 @@ impl NativePlaybackBridge {
             }
         });
 
+        ui.global::<crate::Live>().on_go_live({
+            let controller = self.controller.clone();
+            let state = self.state.clone();
+            move || {
+                let state = read_state(&state).clone();
+                if let Some(window) = state.live_window {
+                    log_command(controller.send(PlaybackCommand::SeekAbsolute(window.end)));
+                }
+                if state.paused {
+                    log_command(controller.send(PlaybackCommand::SetPaused(false)));
+                }
+            }
+        });
+        crate::channel_guide::install(ui);
+
         ui.on_player_seek_relative({
             let controller = self.controller.clone();
             let state = self.state.clone();
@@ -1824,6 +1846,13 @@ impl NativePlaybackBridge {
             let core = core.clone();
             move |seconds| {
                 let state = read_state(&state).clone();
+                if state.live {
+                    if let Some(window) = state.live_window.filter(|window| window.is_seekable()) {
+                        let time = window.clamp(state.time + f64::from(seconds));
+                        log_command(controller.send(PlaybackCommand::SeekAbsolute(time)));
+                    }
+                    return;
+                }
                 let time = (state.time + f64::from(seconds)).clamp(0.0, state.duration.max(0.0));
                 log_command(controller.send(PlaybackCommand::SeekRelative(f64::from(seconds))));
                 lock_session(&session).last_time = time.round().max(0.0) as u64;
@@ -1904,7 +1933,7 @@ impl NativePlaybackBridge {
                     .and_then(|index| snapshot.subtitle_tracks.get(index))
                     .map(|track| track.id.clone());
                 if track_id.as_ref() == snapshot.active_subtitle_track.as_ref() {
-                    queue_player_status(&weak, "Primary and secondary subtitles must be different");
+                    queue_player_status(&weak, crate::i18n::tr("Primary and secondary subtitles must be different"));
                     return;
                 }
                 log_command(controller.send(PlaybackCommand::SetSecondarySubtitleTrack(track_id)));
@@ -2042,13 +2071,13 @@ impl NativePlaybackBridge {
                     }
                     1 => {
                         let Some(a) = snapshot.ab_loop_a else {
-                            queue_player_status(&weak, "Set point A before point B");
+                            queue_player_status(&weak, crate::i18n::tr("Set point A before point B"));
                             return;
                         };
                         if time - a < 0.25 {
                             queue_player_status(
                                 &weak,
-                                "Point B must be at least 0.25 seconds after A",
+                                crate::i18n::tr("Point B must be at least 0.25 seconds after A"),
                             );
                             return;
                         }
@@ -2075,7 +2104,7 @@ impl NativePlaybackBridge {
                 let Some(mode) = mode else {
                     if let Some(ui) = weak.upgrade() {
                         ui.set_player_sleep_timer_label("".into());
-                        ui.set_player_status_message("Sleep timer cancelled".into());
+                        ui.set_player_status_message(crate::i18n::tr("Sleep timer cancelled").into());
                     }
                     return;
                 };
@@ -2086,7 +2115,7 @@ impl NativePlaybackBridge {
                 lock_session(&session).sleep_timer = Some(timer);
                 if let Some(ui) = weak.upgrade() {
                     ui.set_player_sleep_timer_label(label.into());
-                    ui.set_player_status_message("Sleep timer set".into());
+                    ui.set_player_status_message(crate::i18n::tr("Sleep timer set").into());
                 }
 
                 let crate::player_features::SleepMode::After(duration) = mode else {
@@ -2109,7 +2138,7 @@ impl NativePlaybackBridge {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(ui) = weak_for_task.upgrade() {
                             ui.set_player_sleep_timer_label("".into());
-                            ui.set_player_status_message("Sleep timer finished".into());
+                            ui.set_player_status_message(crate::i18n::tr("Sleep timer finished").into());
                         }
                     });
                 });
@@ -2206,14 +2235,15 @@ impl NativePlaybackBridge {
                 let Some(url) = url else {
                     return;
                 };
+                let live = snapshot.live;
                 let start_at =
-                    (snapshot.duration > 0.0).then_some(last_time.saturating_sub(3) as f64);
+                    (!live && snapshot.duration > 0.0).then_some(last_time.saturating_sub(3) as f64);
                 if let Some(ui) = weak.upgrade() {
                     ui.set_player_error("".into());
                     ui.set_player_loading(true);
-                    ui.set_player_status_message("Retrying the same source…".into());
+                    ui.set_player_status_message(crate::i18n::tr("Retrying the same source…").into());
                 }
-                log_command(controller.send(PlaybackCommand::Load { url, start_at }));
+                log_command(controller.send(PlaybackCommand::Load { url, start_at, live }));
             }
         });
 
@@ -2240,8 +2270,13 @@ impl NativePlaybackBridge {
             let state = self.state.clone();
             let thumbnails = self.thumbnails.clone();
             move |progress| {
-                let duration = read_state(&state).duration;
-                thumbnails.hover(progress, duration);
+                let (duration, live) = {
+                    let state = read_state(&state);
+                    (state.duration, state.live)
+                };
+                if !live {
+                    thumbnails.hover(progress, duration);
+                }
             }
         });
 
@@ -2254,7 +2289,7 @@ impl NativePlaybackBridge {
             let session = self.session.clone();
             move || {
                 let url = lock_session(&session).url.clone();
-                let Some(url) = url else {
+                let Some(url) = url.as_deref().map(core_env::servers::plain_address) else {
                     tracing::warn!("cannot copy stream link before a stream is loaded");
                     return;
                 };
@@ -2306,6 +2341,7 @@ impl NativePlaybackBridge {
                     tracing::warn!("no downloadable external subtitle is loaded");
                     return;
                 };
+                let subtitle_url = core_env::servers::plain_address(&subtitle_url);
                 if let Err(error) = open::that(&subtitle_url) {
                     tracing::error!(%error, %subtitle_url, "failed to open subtitle URL");
                 }
@@ -2316,7 +2352,7 @@ impl NativePlaybackBridge {
             let session = self.session.clone();
             move || {
                 let url = lock_session(&session).url.clone();
-                let Some(url) = url else {
+                let Some(url) = url.as_deref().map(core_env::servers::plain_address) else {
                     tracing::warn!("cannot open an external player before a stream is loaded");
                     return;
                 };
@@ -2341,7 +2377,7 @@ impl NativePlaybackBridge {
             let session = self.session.clone();
             move |device| {
                 let session = lock_session(&session);
-                let Some(source) = session.url.clone() else {
+                let Some(source) = session.url.as_deref().map(core_env::servers::plain_address) else {
                     tracing::warn!("cannot cast before a stream is loaded");
                     return;
                 };
@@ -2364,7 +2400,7 @@ impl NativePlaybackBridge {
             let session = self.session.clone();
             move || {
                 let url = lock_session(&session).url.clone();
-                let Some(url) = url else {
+                let Some(url) = url.as_deref().map(core_env::servers::plain_address) else {
                     tracing::warn!("cannot download video before a stream is loaded");
                     return;
                 };
@@ -3036,11 +3072,11 @@ fn switch_to_server_hls(
         current.url = Some(hls.clone());
         current.load_requested_at = Some(Instant::now());
         current.begin_subtitle_reload();
-        (hls, (start_at > 0.0).then_some(start_at))
+        (hls, (!state.live && start_at > 0.0).then_some(start_at))
     };
     tracing::info!(reason, "playback moved to the central server HLS");
-    queue_player_status(ui, format!("Converting on the central server ({reason})"));
-    log_command(controller.send(PlaybackCommand::Load { url, start_at }));
+    queue_player_status(ui, crate::tr_format!("Converting on the central server (%s)", reason));
+    log_command(controller.send(PlaybackCommand::Load { url, start_at, live: state.live }));
     true
 }
 
@@ -3070,10 +3106,12 @@ fn schedule_automatic_recovery(
         let Some(url) = current.url.clone() else {
             return RecoveryDisposition::Unavailable;
         };
-        let start_at = (state.duration > 0.0).then_some(current.last_time.saturating_sub(3) as f64);
+        let start_at = (!state.live && state.duration > 0.0)
+            .then_some(current.last_time.saturating_sub(3) as f64);
         (current.playback_generation, url, start_at)
     };
 
+    let live = state.live;
     let task_session = session.clone();
     let task_ui = ui.clone();
     let task = runtime_handle.spawn(async move {
@@ -3097,10 +3135,10 @@ fn schedule_automatic_recovery(
             if let Some(ui) = task_ui.upgrade() {
                 ui.set_player_error("".into());
                 ui.set_player_loading(true);
-                ui.set_player_status_message("Retrying the same source (1/1)…".into());
+                ui.set_player_status_message(crate::i18n::tr("Retrying the same source (1/1)…").into());
             }
         });
-        log_command(controller.send(PlaybackCommand::Load { url, start_at }));
+        log_command(controller.send(PlaybackCommand::Load { url, start_at, live }));
     });
     lock_session(session).recovery_task = Some(task);
     RecoveryDisposition::Scheduled
@@ -3269,7 +3307,7 @@ fn handle_event(
                     if let Some(controller) = controller.get() {
                         log_command(controller.send(PlaybackCommand::SetPaused(true)));
                     }
-                    queue_player_status(ui, "Sleep timer finished at the episode boundary");
+                    queue_player_status(ui, crate::i18n::tr("Sleep timer finished at the episode boundary"));
                     let ui = ui.clone();
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(ui) = ui.upgrade() {
@@ -3297,12 +3335,16 @@ fn handle_event(
                         }
                     });
                 } else {
+                    // No source of the next episode goes with this one: the person chooses it.
+                    let has_next = binge && core.model().is_ok_and(|model| model.player.next_video.is_some());
                     let ui = ui.clone();
                     let _ = slint::invoke_from_event_loop(move || {
-                        if let Some(ui) = ui.upgrade()
-                            && ui.get_player_pip_active()
-                        {
+                        let Some(ui) = ui.upgrade() else { return };
+                        if ui.get_player_pip_active() {
                             ui.invoke_player_toggle_pip();
+                        }
+                        if has_next {
+                            ui.invoke_player_next_episode();
                         }
                     });
                 }
@@ -3329,7 +3371,7 @@ fn handle_event(
                         show_player_error(
                             ui,
                             error.unwrap_or_else(|| {
-                                "Playback failed after retrying this source".to_owned()
+                                crate::i18n::tr("Playback failed after retrying this source")
                             }),
                         );
                     }
@@ -3343,7 +3385,7 @@ fn handle_event(
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = ui.upgrade() {
                     ui.set_player_last_capture_path(path.to_string_lossy().into_owned().into());
-                    ui.set_player_status_message("Frame captured".into());
+                    ui.set_player_status_message(crate::i18n::tr("Frame captured").into());
                 }
             });
         }
@@ -3353,7 +3395,7 @@ fn handle_event(
             message,
         } => {
             tracing::error!(request_id, path = %path.display(), %message, "frame capture failed");
-            queue_player_status(ui, format!("Frame capture failed: {message}"));
+            queue_player_status(ui, crate::tr_format!("Frame capture failed: %s", message));
         }
         PlaybackEvent::ChaptersUpdated(chapters) => {
             tracing::debug!(chapter_count = chapters.len(), "embedded chapters updated");
@@ -3771,11 +3813,7 @@ fn dispatch_state_to_core(
         {
             let discord_state = if state.paused {
                 if duration_secs > 0 {
-                    format!(
-                        "Paused at {} / {}",
-                        format_discord_time(current_time_secs),
-                        format_discord_time(duration_secs)
-                    )
+                    crate::tr_format!("Paused at %s / %s", format_discord_time(current_time_secs), format_discord_time(duration_secs))
                 } else {
                     "Paused".to_owned()
                 }
@@ -3999,7 +4037,7 @@ fn dispatch_state_to_core(
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(ui) = ui.upgrade() {
                 ui.set_player_show_skip_button(skip_button_state.is_visible());
-                ui.set_player_skip_button_label(skip_button_state.label().into());
+                ui.set_player_skip_button_label(crate::i18n::tr(skip_button_state.label()).into());
             }
         });
     }
@@ -4193,6 +4231,16 @@ fn enqueue_ui_state(
     }
 }
 
+fn shown_progress(state: &PlaybackState) -> f32 {
+    if state.live {
+        state.live_window.map_or(1.0, |window| window.progress(state.time)) as f32
+    } else if state.duration > 0.0 {
+        (state.time / state.duration).clamp(0.0, 1.0) as f32
+    } else {
+        0.0
+    }
+}
+
 fn apply_state_to_ui(
     ui: &MainWindow,
     state: Arc<PlaybackState>,
@@ -4230,18 +4278,8 @@ fn apply_state_to_ui(
         ui.set_player_playback_speed(state.speed as f32);
     }
 
-    let progress = if state.duration > 0.0 {
-        (state.time / state.duration).clamp(0.0, 1.0) as f32
-    } else {
-        0.0
-    };
-    let previous_progress = previous.map(|previous| {
-        if previous.duration > 0.0 {
-            (previous.time / previous.duration).clamp(0.0, 1.0) as f32
-        } else {
-            0.0
-        }
-    });
+    let progress = shown_progress(&state);
+    let previous_progress = previous.map(shown_progress);
     if previous_progress != Some(progress) {
         ui.set_player_progress(progress);
     }
@@ -4282,7 +4320,7 @@ fn apply_state_to_ui(
                     .title
                     .as_deref()
                     .or(track.codec.as_deref())
-                    .unwrap_or("Audio track")
+                    .map_or_else(|| crate::i18n::tr("Audio track"), ToOwned::to_owned)
             })
             .map(SharedString::from)
             .collect::<Vec<_>>();
@@ -4332,10 +4370,10 @@ fn apply_state_to_ui(
             .iter()
             .map(|track| {
                 if !track.external {
-                    return "Embedded".to_owned();
+                    return crate::i18n::tr("Embedded");
                 }
                 subtitle_origin(track.source_url.as_deref())
-                    .unwrap_or_else(|| "External".to_owned())
+                    .unwrap_or_else(|| crate::i18n::tr("External"))
             })
             .map(SharedString::from)
             .collect::<Vec<_>>();
@@ -4443,6 +4481,8 @@ fn apply_state_to_ui(
     if previous_buffered_percent != Some(buffered_percent) {
         ui.set_player_buffered_percent(buffered_percent);
     }
+
+    crate::channel_guide::show_position(ui, &state);
 
     if was_paused && !is_paused {
         reset_autohide_timer(ui, autohide_task, runtime_handle);
@@ -4959,14 +4999,14 @@ fn subtitle_track_label(track: &playback_mpv::SubtitleTrack) -> String {
 fn language_label(language: Option<&str>) -> String {
     let raw = language.map(str::trim).filter(|value| !value.is_empty());
     let Some(raw) = raw else {
-        return "Unknown".to_owned();
+        return crate::i18n::tr("Unknown");
     };
     let normalized = raw
         .split(['-', '_'])
         .next()
         .unwrap_or(raw)
         .to_ascii_lowercase();
-    match normalized.as_str() {
+    let name = match normalized.as_str() {
         "ar" | "ara" => "Arabic",
         "bg" | "bul" => "Bulgarian",
         "cs" | "ces" | "cze" => "Czech",
@@ -5007,8 +5047,8 @@ fn language_label(language: Option<&str>) -> String {
         "und" | "unknown" => "Unknown",
         _ if raw.chars().count() > 3 => raw,
         _ => return raw.to_ascii_uppercase(),
-    }
-    .to_owned()
+    };
+    crate::i18n::tr(name)
 }
 
 fn send_or_show(
@@ -5177,6 +5217,7 @@ fn reset_autohide_timer(
                     && !ui.get_player_show_stats_menu()
                     && !ui.get_player_show_options_menu()
                     && !ui.get_player_show_playlist_drawer()
+                    && !ui.global::<crate::Live>().get_guide_open()
                     && !ui.get_player_show_context_menu()
                 {
                     ui.set_player_controls_visible(false);

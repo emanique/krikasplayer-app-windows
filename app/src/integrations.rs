@@ -98,7 +98,7 @@ pub async fn send_notification(
     let secret = store.get(&reference).await?;
     let credential: NotificationCredential = serde_json::from_slice(secret.expose())
         .map_err(|_| IntegrationError::InvalidNotification)?;
-    let client = reqwest::Client::builder()
+    let client = core_env::servers::client_builder()
         .timeout(std::time::Duration::from_secs(8))
         .build()
         .map_err(|_| IntegrationError::NotificationDelivery)?;

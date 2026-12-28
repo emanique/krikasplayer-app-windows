@@ -22,6 +22,11 @@ blake3.workspace = true
 tower = { workspace = true, features = ["util"] }
 turso.workspace = true
 credential-store = { path = "../credential-store" }
+rustls = { workspace = true }
+rustls-platform-verifier.workspace = true
+tokio-rustls.workspace = true
+sha2.workspace = true
+getrandom.workspace = true
 
 [features]
 default = ["stremio-core/env-future-send"]

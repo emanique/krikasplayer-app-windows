@@ -1,5 +1,6 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
+import { Words } from "../words.slint";
 import { ButtonSurface } from "button.slint";
 
 // Shared popup select. Its label and option geometry follow the official
@@ -80,9 +81,8 @@ export component SelectField inherits Rectangle {
                val == "Western" ? @tr("Western" => "Western") :
                val == "Installed" ? @tr("ADDON_INSTALLED" => "Installed") :
                val == "Community" ? @tr("WEBSITE_COMMUNITY" => "Community") :
-               val == "Anime" ? "Anime" :
                val == "TV Channel" ? @tr("TYPE_tv" => "TV channel") :
-               val == "Special" ? @tr("SPECIAL" => "Special") : val;
+               val == "Special" ? @tr("SPECIAL" => "Special") : Words.tr(val);
     }
 
     label-button := ButtonSurface {

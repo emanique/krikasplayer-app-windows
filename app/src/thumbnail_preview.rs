@@ -36,9 +36,9 @@ impl ThumbnailPreview {
             let mut coordinator = lock_coordinator(&self.coordinator);
             coordinator.worker_ready = true;
             coordinator.status = if coordinator.enabled {
-                "Waiting for a video…".to_owned()
+                crate::i18n::tr("Waiting for a video…")
             } else {
-                "Timeline previews are off.".to_owned()
+                crate::i18n::tr("Timeline previews are off.")
             };
             coordinator.next_projection(false)
         };
@@ -52,7 +52,7 @@ impl ThumbnailPreview {
             coordinator.source_state = SourceState::Unavailable;
             coordinator.hover = None;
             coordinator.has_frame = false;
-            coordinator.status = format!("Thumbnail decoder unavailable: {message}");
+            coordinator.status = crate::tr_format!("Thumbnail decoder unavailable: %s", message);
             coordinator.next_projection(true)
         };
         self.schedule_projection(projection);
@@ -83,7 +83,7 @@ impl ThumbnailPreview {
                     );
                     coordinator.source_state = SourceState::Ready;
                     coordinator.warming_started = None;
-                    coordinator.status = "Timeline previews ready.".to_owned();
+                    coordinator.status = crate::i18n::tr("Timeline previews ready.");
                     coordinator.next_projection(false)
                 };
                 self.schedule_projection(projection);
@@ -126,7 +126,7 @@ impl ThumbnailPreview {
                     );
                     coordinator.loading = false;
                     coordinator.status =
-                        format!("Preview unavailable: {}", reason_summary(&reason));
+                        crate::tr_format!("Preview unavailable: %s", reason_summary(&reason));
                     coordinator.next_projection(false)
                 };
                 self.schedule_projection(projection);
@@ -163,7 +163,7 @@ impl ThumbnailPreview {
             coordinator.loading = false;
             coordinator.aspect_ratio = frame.width as f32 / frame.height.max(1) as f32;
             coordinator.last_quality = Some(frame.quality);
-            coordinator.status = "Timeline previews ready.".to_owned();
+            coordinator.status = crate::i18n::tr("Timeline previews ready.");
             let projection = coordinator.next_projection(false);
             FrameUpdate {
                 token: projection.token,
@@ -191,9 +191,9 @@ impl ThumbnailPreview {
             coordinator.aspect_ratio = 16.0 / 9.0;
             coordinator.last_quality = None;
             coordinator.status = if coordinator.enabled {
-                "Waiting for the video to load…".to_owned()
+                crate::i18n::tr("Waiting for the video to load…")
             } else {
-                "Timeline previews are off.".to_owned()
+                crate::i18n::tr("Timeline previews are off.")
             };
             coordinator.next_projection(true)
         };
@@ -215,7 +215,7 @@ impl ThumbnailPreview {
             } else {
                 coordinator.source_state = SourceState::Warming;
                 coordinator.warming_started = Some(Instant::now());
-                coordinator.status = "Preparing timeline previews…".to_owned();
+                coordinator.status = crate::i18n::tr("Preparing timeline previews…");
                 let projection = coordinator.next_projection(false);
                 drop(coordinator);
                 self.schedule_projection(projection);
@@ -296,9 +296,9 @@ impl ThumbnailPreview {
             coordinator.has_frame = false;
             coordinator.last_quality = None;
             coordinator.status = if coordinator.enabled {
-                "Waiting for a video…".to_owned()
+                crate::i18n::tr("Waiting for a video…")
             } else {
-                "Timeline previews are off.".to_owned()
+                crate::i18n::tr("Timeline previews are off.")
             };
             coordinator.next_projection(true)
         };
@@ -322,20 +322,20 @@ impl ThumbnailPreview {
                 {
                     coordinator.source_state = SourceState::Warming;
                     coordinator.warming_started = Some(Instant::now());
-                    coordinator.status = "Preparing timeline previews…".to_owned();
+                    coordinator.status = crate::i18n::tr("Preparing timeline previews…");
                     Some(source)
                 } else {
                     coordinator.source_state = SourceState::Idle;
-                    coordinator.status = "Waiting for a video…".to_owned();
+                    coordinator.status = crate::i18n::tr("Waiting for a video…");
                     None
                 }
             } else {
                 coordinator.source_state = SourceState::Idle;
                 coordinator.warming_started = None;
                 coordinator.status = if enabled {
-                    "Thumbnail decoder unavailable.".to_owned()
+                    crate::i18n::tr("Thumbnail decoder unavailable.")
                 } else {
-                    "Timeline previews are off.".to_owned()
+                    crate::i18n::tr("Timeline previews are off.")
                 };
                 None
             };
@@ -446,9 +446,9 @@ impl ThumbnailCoordinator {
             hover_x: 0.0,
             time_label: "00:00".to_owned(),
             status: if enabled {
-                "Starting thumbnail decoder…".to_owned()
+                crate::i18n::tr("Starting thumbnail decoder…")
             } else {
-                "Timeline previews are off.".to_owned()
+                crate::i18n::tr("Timeline previews are off.")
             },
             last_quality: None,
         }
@@ -563,12 +563,12 @@ fn format_timestamp(seconds: f64) -> String {
 fn reason_status(reason: &ThumbnailUnavailableReason) -> String {
     match reason {
         ThumbnailUnavailableReason::NoVideo => {
-            "Timeline previews are unavailable for audio-only media.".to_owned()
+            crate::i18n::tr("Timeline previews are unavailable for audio-only media.")
         }
         ThumbnailUnavailableReason::NotSeekable => {
-            "Timeline previews require a seekable video.".to_owned()
+            crate::i18n::tr("Timeline previews require a seekable video.")
         }
-        _ => format!("Timeline previews unavailable: {}", reason_summary(reason)),
+        _ => crate::tr_format!("Timeline previews unavailable: %s", reason_summary(reason)),
     }
 }
 

@@ -1,6 +1,19 @@
 # Changelog
 
-This file records notable changes to KriKas Player (formerly Stremio Native) relative to the initial source snapshot.
+This file records notable changes to KriKas Player relative to the initial source snapshot.
+
+## 1.3.0 - 2026-12-28
+
+The app now has the same accounts, player and texts as the web player and the Android apps.
+
+- Accounts are kept by the server in use, with several main accounts and their profiles. The first one is created in the app.
+- The certificate of a server is kept on the first connection, and the app warns if it changes.
+- When the server changes, the app asks whether to bring the library, the add-ons and the profiles. Nothing is deleted.
+- Continue Watching goes on in the source used last on any device of the account, where it stopped.
+- Player: watch from the beginning, a guide for the television channels, going back in the broadcast and a button to go live.
+- Every text is in the chosen language, with Portuguese complete. A new installation starts in the language of Windows.
+- Trakt, the calendar subscription and the account pages of outside services are gone.
+- Built-in server 1.1.1.
 
 ## 1.2.0 - 2026-12-27
 

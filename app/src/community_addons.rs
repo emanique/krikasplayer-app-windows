@@ -166,7 +166,7 @@ impl CommunityAddonClient {
             let path = format!("{}/", endpoint.path());
             endpoint.set_path(&path);
         }
-        let client = reqwest::Client::builder()
+        let client = core_env::servers::client_builder()
             .timeout(Duration::from_secs(8))
             .user_agent("Stremio-Native/1")
             .build()
@@ -582,7 +582,7 @@ async fn fetch_and_project(
                 ui.set_addons_community_has_next_page(false);
                 ui.set_addons_community_loading(false);
                 ui.set_error_message(
-                    format!("The Stremio Addons directory is unavailable: {error}").into(),
+                    crate::tr_format!("The addon directory is unavailable: %s", error).into(),
                 );
             }
         }
@@ -620,7 +620,7 @@ fn project_community_addon(
                 format!("v{} · ★ {}", addon.version, addon.stars)
             }
         },
-        |recent| format!("↑ {recent} today · ★ {}", addon.stars),
+        |recent| crate::tr_format!("↑ %s today · ★ %s", recent, addon.stars),
     );
     let background = addon
         .background

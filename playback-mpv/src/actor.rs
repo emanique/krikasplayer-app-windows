@@ -8,11 +8,12 @@ use std::{
         mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
     thread::{self, JoinHandle},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use crate::{
     RenderSource,
+    live::LiveWindow,
     ffi::{
         END_FILE_EOF, END_FILE_ERROR, END_FILE_QUIT, END_FILE_REDIRECT, END_FILE_STOP,
         EVENT_CLIENT_MESSAGE, EVENT_COMMAND_REPLY, EVENT_END_FILE, EVENT_FILE_LOADED, EVENT_NONE,
@@ -264,6 +265,9 @@ pub struct PlaybackState {
     pub video_codec: Option<String>,
     pub audio_format: Option<String>,
     pub hardware_decoder: Option<String>,
+    pub live: bool,
+    /// The part of a broadcast that can be watched now.
+    pub live_window: Option<LiveWindow>,
 }
 
 impl Default for PlaybackState {
@@ -303,6 +307,8 @@ impl Default for PlaybackState {
             video_codec: None,
             audio_format: None,
             hardware_decoder: None,
+            live: false,
+            live_window: None,
         }
     }
 }
@@ -364,6 +370,8 @@ pub enum PlaybackCommand {
     Load {
         url: String,
         start_at: Option<f64>,
+        /// A broadcast: what was received is kept, so that it is possible to go back.
+        live: bool,
     },
     Stop,
     SetPaused(bool),
@@ -453,9 +461,16 @@ fn needs_ytdl(url: &str) -> bool {
 }
 
 /// Per-file `loadfile` options, or [`None`] when the defaults already suffice.
-fn load_file_options(url: &str, start_at: Option<f64>) -> Option<String> {
-    let mut options = Vec::new();
-    if needs_ytdl(url) {
+fn load_file_options(
+    url: &str,
+    start_at: Option<f64>,
+    header: Option<String>,
+    live: bool,
+) -> Option<String> {
+    let mut options: Vec<String> = header.into_iter().collect();
+    if live {
+        options.push(crate::live::FILE_OPTIONS.to_owned());
+    } else if needs_ytdl(url) {
         options.push("cache=yes".to_owned());
     }
     if let Some(start_at) = start_at.filter(|time| time.is_finite() && *time > 0.0) {
@@ -1205,6 +1220,9 @@ fn observe_properties(client: &MpvClient) -> Result<(), MpvError> {
     Ok(())
 }
 
+/// How often it is seen how far back it is possible to go in a broadcast.
+const LIVE_WINDOW_INTERVAL: Duration = Duration::from_millis(900);
+
 fn actor_loop(
     client: Arc<MpvClient>,
     receiver: Receiver<PlaybackCommand>,
@@ -1214,6 +1232,7 @@ fn actor_loop(
 ) {
     let mut state = PlaybackState::default();
     let mut running = true;
+    let mut window_read_at = Instant::now();
 
     while running {
         wake.wait(Duration::from_secs(1));
@@ -1238,6 +1257,17 @@ fn actor_loop(
         }
 
         drain_events(&client, &mut state, &sink, &mut running, &spatial_audio);
+        if state.live && state.loaded && window_read_at.elapsed() >= LIVE_WINDOW_INTERVAL {
+            window_read_at = Instant::now();
+            let window = client
+                .get_string("demuxer-cache-state")
+                .ok()
+                .and_then(|cache| LiveWindow::from_cache_state(&cache));
+            if state.live_window != window {
+                state.live_window = window;
+                sink(PlaybackEvent::State(Arc::new(state.clone())));
+            }
+        }
     }
 
     client.set_wakeup_callback(None, std::ptr::null_mut());
@@ -1297,7 +1327,7 @@ fn handle_command(
 ) -> bool {
     let fatal_error = matches!(&command, PlaybackCommand::Load { .. });
     let result = match command {
-        PlaybackCommand::Load { url, start_at } => {
+        PlaybackCommand::Load { url, start_at, live } => {
             let hdr_mode = state.hdr_mode;
             let hdr_passthrough_available = state.hdr_passthrough_available;
             let spatial_audio_requested = state.spatial_audio_requested;
@@ -1309,10 +1339,12 @@ fn handle_command(
                 hdr_passthrough_available,
                 spatial_audio_requested,
                 spatial_audio_applied,
+                live,
                 ..PlaybackState::default()
             };
             sink(PlaybackEvent::State(Arc::new(state.clone())));
-            let file_options = load_file_options(&url, start_at);
+            let (url, header) = crate::address::to_mpv(&url);
+            let file_options = load_file_options(&url, start_at, header, live);
             set_optional_double(client, "ab-loop-a", None)
                 .and_then(|()| set_optional_double(client, "ab-loop-b", None))
                 .and_then(|()| match file_options {
@@ -1380,6 +1412,7 @@ fn handle_command(
         } => {
             let title = title.unwrap_or_default();
             let language = language.unwrap_or_default();
+            let (url, _) = crate::address::to_mpv(&url);
             client.command_async(
                 ADD_SUBTITLE_COMMAND_REPLY_ID,
                 &["sub-add", &url, "auto", &title, &language],
@@ -1392,7 +1425,7 @@ fn handle_command(
             title,
             language,
         } => client
-            .command(&["sub-add", &url, "select", &title, &language])
+            .command(&["sub-add", &crate::address::to_mpv(&url).0, "select", &title, &language])
             .and_then(|()| client.command(&["sub-remove", &old_id])),
         PlaybackCommand::SetSubtitleDelay(milliseconds) => {
             client.set_double("sub-delay", milliseconds as f64 / 1_000.0)
@@ -1951,7 +1984,9 @@ fn parse_tracks(node: &MpvNode) -> (Vec<AudioTrack>, Vec<SubtitleTrack>) {
                 b"codec" => codec = node_string(value),
                 b"selected" => selected = node_flag(value).unwrap_or(false),
                 b"external" => external = node_flag(value).unwrap_or(false),
-                b"external-filename" => source_url = node_string(value),
+                b"external-filename" => {
+                    source_url = node_string(value).map(crate::address::from_mpv);
+                }
                 _ => {}
             }
         }

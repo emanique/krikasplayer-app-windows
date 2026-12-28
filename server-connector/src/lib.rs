@@ -172,10 +172,11 @@ pub struct SettingsSnapshot {
 }
 
 impl AppServerConnector {
-    pub fn new(server_url: String) -> Self {
+    /// `http_client` has to accept the certificates of the servers.
+    pub fn new(server_url: String, http_client: reqwest::Client) -> Self {
         Self {
             server_url: std::sync::RwLock::new(server_url.trim_end_matches('/').to_string()),
-            http_client: reqwest::Client::new(),
+            http_client,
         }
     }
 

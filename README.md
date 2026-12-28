@@ -14,12 +14,12 @@
   <b>🔵 Windows App</b> ·
   <a href="https://github.com/emanique/krikasplayer-app-android">🟢 Android App</a> ·
   <a href="https://github.com/emanique/krikasplayer-app-androidtv">🩷 Android TV App</a> ·
-  <a href="https://github.com/emanique/stremio-native-local-server">🟠 Local Server</a>
+  <a href="https://github.com/emanique/krikasplayer-local-server">🟠 Local Server</a>
 </p>
 
-**A native player for Windows, compatible with Stremio accounts and add-ons**, written in Rust with Slint and libmpv, with its own streaming server inside.
+**A native player for Windows**, written in Rust with Slint and libmpv, with its own streaming server inside.
 
-> **🇵🇹 Português:** app Windows nativa, compatível com contas e addons da Stremio, com servidor próprio incluído. Também funciona com o servidor central na rede de casa. Descarregue o instalador, abra a app e inicie sessão; em Settings → Streaming pode procurar o servidor central na rede, e os addons dele (MyPlaylist, Central Subtitle e IPTV) instalam-se sozinhos.
+> **🇵🇹 Português:** app nativa para Windows, com servidor próprio incluído e textos em português. Também funciona com o servidor central na rede de casa: no ecrã de entrada ou em Definições → Reprodução e app, carregue em “Procurar na rede”. Os addons dele (MyPlaylist, Central Subtitle e IPTV) instalam-se sozinhos.
 
 ## ✨ Features
 
@@ -29,16 +29,17 @@
 | 🎬 **Player** | Picture-in-picture, HDR modes, timeline previews, two subtitles at once, Anime4K and AMD FSR upscaling |
 | ⏭️ **Skip segments** | Intros, recaps and credits, with TheIntroDB |
 | 🎞️ **MyPlaylist** | The films kept by the chosen server, as a catalogue in every account and profile |
-| ▶️ **Continue Watching** | Opens the source the server already has, also for a film started on another device (central server 1.0.8 or newer) |
-| 📡 **Live TV** | The IPTV channels of the central server, with their guide |
+| ▶️ **Continue Watching** | Goes on where you stopped, with the same source, also when you started on the phone, on the TV or in the web player |
+| 📡 **Live TV** | The IPTV channels of the central server, with their guide in the player; go back in the broadcast and return to live |
+| 👤 **Accounts** | Kept by your own server: there is no outside service. Several main accounts, each with its profiles |
 | 👥 **Profiles** | Those of the account; sub-profiles get the add-ons of the main one and keep their own |
 | ⬇️ **Downloads** | A download manager and a library of local files |
-| 🔌 **Integrations** | Trakt, Discord, debrid services and more; the keys stay in Windows Credential Manager |
+| 🔌 **Integrations** | Discord, debrid services and more; the keys stay in Windows Credential Manager |
 | 🎨 **Themes** | The same list as in the web player, and a Theme Studio to make your own |
 
 ## 🧰 Add-ons that come with the server
 
-The central server brings its own add-ons, in the format of Stremio. The apps and the web player ask it which ones it has and install them by themselves: there is no address to copy. They sit beside the add-ons of your account, which stay as they are.
+The central server brings its own add-ons. The apps and the web player ask it which ones it has and install them by themselves: there is no address to copy. They sit beside the add-ons of your account, which stay as they are.
 
 | Add-on | What it gives you | Where it shows up |
 | --- | --- | --- |
@@ -62,7 +63,7 @@ No channels or lists are included: a new installation starts empty.
 
 ## 🧩 The KriKas Player ecosystem
 
-Five repositories, one system. The shared engine keeps its old name, Stremio Native Local Server. Each app works alone with the server it has inside, or together with the central server of the house. The highlighted box is this repository.
+Five repositories, one system. Each app works alone with the server it has inside, or together with the central server of the house. The highlighted box is this repository.
 
 ```mermaid
 flowchart TB
@@ -97,7 +98,7 @@ Solid lines are used while you watch; dotted lines are code shared when each pro
 | 🔵 **Windows App** (this one) | Desktop app for Windows 10 and 11 |
 | 🟢 [Android App](https://github.com/emanique/krikasplayer-app-android) | App for phones and tablets |
 | 🩷 [Android TV App](https://github.com/emanique/krikasplayer-app-androidtv) | App for TVs and TV boxes, used with the remote control |
-| 🟠 [Local Server](https://github.com/emanique/stremio-native-local-server) | The streaming engine: inside the three apps, and the base of the central server |
+| 🟠 [Local Server](https://github.com/emanique/krikasplayer-local-server) | The streaming engine: inside the three apps, and the base of the central server |
 
 ### What each screen can do
 
@@ -121,22 +122,24 @@ You need Windows 10 or 11, 64 bits, a processor with AVX2 (Intel from 2013, AMD 
 
 1. Download `KriKasPlayerSetup-v…-x64.exe` from [Releases](https://github.com/emanique/krikasplayer-app-windows/releases/latest).
 2. Run it. No administrator rights are needed.
-3. Sign in with your Stremio account.
+3. Create your account in the app. It is kept in the server you chose, or on the computer itself: there is no outside service.
 
 > [!NOTE]
 > The installer is not signed, so Windows SmartScreen asks for confirmation. After that the app finds new versions by itself.
 
-## 🔁 Coming from Stremio Native
+## 🔁 Coming from an older version
 
-KriKas Player is the new name of Stremio Native. The installed app updates itself to this one and keeps the account, the settings and the downloads. The shortcut keeps its old name until you run the new installer once.
+The installed app updates itself and keeps the settings, the local profiles and the downloads. Accounts are now kept by your own server, so the first time you create one, or log in with the one you already have there.
 
 ## 🔗 Use it with the central server
 
 A new installation uses the server inside the app, so there is nothing to set up. To share one library between all your screens:
 
 1. Install the [Central Server](https://github.com/emanique/krikasplayer-central-server) on a computer that stays on.
-2. In the app, open **Settings → Streaming** and press **Search**, or type the address.
-3. Choose the server that was found. The one inside the app then stays off.
+2. In the app, press **Search the network** on the first screen or in **Settings → Playback & app**, or type the address.
+3. Choose the server that was found. The one inside the app then stays off. The app keeps the certificate of that server by itself, and warns you if it ever changes.
+
+When you change to another server, the app asks if you want to bring the library, the add-ons and the profiles. Nothing is deleted from the old one.
 
 ## 🛠️ Build
 
@@ -154,18 +157,19 @@ The installer is written to `artifacts`.
 | Folder | |
 | --- | --- |
 | `app/`, `core-env/`, `playback-mpv/`, … | The app |
-| `core/` | Modified copy of [stremio-core](https://github.com/perpetus/stremio-core) |
+| `core/` | The core that keeps the library, the add-ons and the player state |
+| `app/assets/i18n/` | The texts in each language |
 
-The streaming server is not here: Cargo fetches it from the [Local Server](https://github.com/emanique/stremio-native-local-server), at the commit written in `Cargo.toml`, and builds it without RAR. To use a newer one, change `rev` there and run `cargo update -p server`.
+The streaming server is not here: Cargo fetches it from the [Local Server](https://github.com/emanique/krikasplayer-local-server), at the commit written in `Cargo.toml`, and builds it without RAR. To use a newer one, change `rev` there and run `cargo update -p server`.
 
 ### Publish a version
 
 GitHub builds only version tags, so compile and test here first. Change the version in `app/Cargo.toml` and `Cargo.lock`, describe it in [`CHANGELOG.md`](CHANGELOG.md), and push the tag `vX.Y.Z`.
 
-## 📄 Licence and credits
+## 📄 Licences and credits
 
-The app is under the [GPL-3.0](LICENSE); `core/` is under the MIT licence, in its folder. This is a modified version of [Stremio Native](https://github.com/stremio-native/stremio-native) by perpetus, who does not make or support it. The interface translations come from [Stremio/stremio-translations](https://github.com/Stremio/stremio-translations).
+[Licences and credits](THIRD-PARTY.md).
 
 ---
 
-<p align="center"><sub>Independent community project, compatible with Stremio but not affiliated with or endorsed by it. Stremio is a trademark of its owner.</sub></p>
+<p align="center"><sub>Independent community project.</sub></p>

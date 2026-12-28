@@ -7,7 +7,6 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 const HTTP_PORT: u16 = 11470;
-const HTTPS_PORT: u16 = 12470;
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(1200);
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(8);
 const PARALLEL: usize = 128;
@@ -17,7 +16,7 @@ pub struct FoundServer {
     pub name: String,
     pub version: String,
     pub ip: Ipv4Addr,
-    /// HTTPS when the server has a certificate and that address works from here.
+    /// The plain one: the certificate is accepted when the server is used.
     pub url: String,
 }
 
@@ -36,24 +35,16 @@ fn candidates(own: &[Ipv4Addr]) -> Vec<Ipv4Addr> {
     all
 }
 
-fn https_url(ip: Ipv4Addr, domain: &str) -> String {
-    format!("https://{}.{domain}:{HTTPS_PORT}/", ip.to_string().replace('.', "-"))
+fn is_at(url: &str, ip: Ipv4Addr) -> bool {
+    core_env::servers::host_of(url).is_some_and(|host| host == ip.to_string())
 }
 
-/// True when `url` is a server at `ip`, by its number or by its certificate name.
-pub fn is_at(url: &str, ip: Ipv4Addr) -> bool {
-    let Some(host) = url::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_owned)) else { return false };
-    host == ip.to_string() || host.starts_with(&format!("{}.", ip.to_string().replace('.', "-")))
-}
-
-/// The address to use for a server that was found: the first of `known` that leads to it, unless
-/// it is a plain one and the server now offers HTTPS.
+/// The address to use for a server that was found: the one of `known` that leads to it, better if
+/// with the certificate.
 pub fn address_for(server: &FoundServer, known: &[String]) -> String {
-    known
-        .iter()
-        .find(|u| is_at(u, server.ip) && (u.starts_with("https://") || !server.url.starts_with("https://")))
-        .unwrap_or(&server.url)
-        .clone()
+    let mut at_server = known.iter().filter(|url| is_at(url, server.ip));
+    let secure = at_server.clone().find(|url| url.starts_with("https://"));
+    secure.or_else(|| at_server.next()).unwrap_or(&server.url).clone()
 }
 
 async fn ask(client: &reqwest::Client, ip: Ipv4Addr) -> Option<FoundServer> {
@@ -72,15 +63,7 @@ async fn ask(client: &reqwest::Client, ip: Ipv4Addr) -> Option<FoundServer> {
     let server = &answer["server"];
     let version = server["version"].as_str()?.to_owned();
     answer["cache"].as_object()?;
-    let mut url = format!("http://{address}/");
-    if let Some(domain) = server["httpsDomain"].as_str() {
-        let secure = https_url(ip, domain);
-        // Some routers refuse names that lead to a local address: the plain address then.
-        let works = client.get(format!("{secure}heartbeat")).send().await.is_ok_and(|r| r.status().is_success());
-        if works {
-            url = secure;
-        }
-    }
+    let url = format!("http://{address}/");
     let name = server["name"].as_str().filter(|n| !n.is_empty()).map_or_else(|| ip.to_string(), str::to_owned);
     Some(FoundServer { name, version, ip, url })
 }
@@ -96,9 +79,9 @@ pub async fn search() -> Result<Vec<FoundServer>, String> {
         .collect();
     let all = candidates(&own);
     if all.is_empty() {
-        return Err("this computer is not on a local network".to_owned());
+        return Err(crate::i18n::tr("this computer is not on a local network"));
     }
-    let client = reqwest::Client::builder()
+    let client = core_env::servers::client_builder()
         .no_proxy()
         .timeout(ANSWER_TIMEOUT)
         .build()
@@ -129,20 +112,12 @@ mod tests {
     }
 
     #[test]
-    fn https_replaces_a_saved_plain_address() {
+    fn a_server_that_was_used_keeps_its_address() {
         let ip = Ipv4Addr::new(192, 168, 1, 24);
-        let (secure, plain) = (https_url(ip, "abc.stremio.rocks"), "http://192.168.1.24:11470/".to_owned());
-        let found = |url: &str| FoundServer { name: String::new(), version: String::new(), ip, url: url.to_owned() };
-        assert_eq!(address_for(&found(&secure), std::slice::from_ref(&plain)), secure);
-        assert_eq!(address_for(&found(&plain), std::slice::from_ref(&secure)), secure);
-        assert_eq!(address_for(&found(&plain), std::slice::from_ref(&plain)), plain);
-    }
-
-    #[test]
-    fn knows_a_server_by_both_addresses() {
-        let ip = Ipv4Addr::new(192, 168, 1, 24);
-        assert!(is_at(&https_url(ip, "abc.stremio.rocks"), ip));
-        assert!(is_at("http://192.168.1.24:11470/", ip));
-        assert!(!is_at("https://192-168-1-10.abc.stremio.rocks:12470/", ip));
+        let (secure, plain) = ("https://192.168.1.24:12470/".to_owned(), "http://192.168.1.24:11470/".to_owned());
+        let other = "https://192.168.1.10:12470/".to_owned();
+        let found = FoundServer { name: String::new(), version: String::new(), ip, url: plain.clone() };
+        assert_eq!(address_for(&found, &[other.clone(), plain.clone(), secure.clone()]), secure);
+        assert_eq!(address_for(&found, &[other]), plain);
     }
 }

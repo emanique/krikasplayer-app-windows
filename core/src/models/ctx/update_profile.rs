@@ -23,7 +23,11 @@ pub fn update_profile<E: Env + 'static>(
 ) -> Effects {
     match msg {
         Msg::Internal(Internal::Logout(_)) => {
-            let next_profile = Profile::default();
+            // The settings are of this device: they stay when the account leaves.
+            let next_profile = Profile {
+                settings: profile.settings.to_owned(),
+                ..Default::default()
+            };
             if *profile != next_profile {
                 *profile = next_profile;
                 Effects::msg(Msg::Internal(Internal::ProfileChanged))
@@ -350,11 +354,11 @@ pub fn update_profile<E: Env + 'static>(
                 let next_profile = Profile {
                     auth: Some(auth.to_owned()),
                     addons: usable_addons(
-                        &Settings::default(),
+                        &profile.settings,
                         addons_result.as_ref().unwrap_or(&OFFICIAL_ADDONS),
                     ),
                     addons_locked: addons_result.is_err(),
-                    settings: Settings::default(),
+                    settings: profile.settings.to_owned(),
                 };
                 if *profile != next_profile {
                     *profile = next_profile;

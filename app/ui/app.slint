@@ -24,7 +24,10 @@ import { ColorUtils, ParsedColor, CursorSample, SavedGradient } from "components
 import { SeeAllButton, MetaRow, MetaRowPlaceholder } from "components/meta_row.slint";
 import { TrailerHoverPopup } from "components/trailer_popup.slint";
 import { MetaActionButton, MetaLinkChip, MetaLinks, MetaPreview, MetaPreviewPlaceholder } from "components/meta_preview.slint";
-import { AuthPage } from "pages/auth.slint";
+import { AuthPage, ResetPanel } from "pages/auth.slint";
+import { Access, AccessDialogs } from "access.slint";
+import { Live, LiveProgramme } from "live.slint";
+import { Words } from "words.slint";
 import { BoardPage, BoardSection } from "pages/board.slint";
 import { DiscoverPage, DiscoverRow, DiscoverFilterOption } from "pages/discover.slint";
 import { LibraryPage, LibraryRow } from "pages/library.slint";
@@ -94,7 +97,7 @@ component GuideSectionTitle inherits Text {
 
 export { ColorUtils, ParsedColor, CursorSample, SavedGradient }
 export { ServerDash, FoundServerRow, ServerTorrentRow, ServerCacheItem, ServerSettingRow, ServerChart, ServerFileRow }
-export { AccountProfileItem, Theme, IconData, MediaCardItem, StreamLink, EpisodeItem, CastDevice, BoardSection, DiscoverRow, LibraryRow, AddonItem, CalendarRow, CalendarCell, CalendarMediaItem, SearchSuggestion, DownloadItem, HotkeyItem }
+export { Access, Live, LiveProgramme, Words, AccountProfileItem, Theme, IconData, MediaCardItem, StreamLink, EpisodeItem, CastDevice, BoardSection, DiscoverRow, LibraryRow, AddonItem, CalendarRow, CalendarCell, CalendarMediaItem, SearchSuggestion, DownloadItem, HotkeyItem }
 
 // Windows drives the notification area itself and renders this panel instead of
 // the platform menu; see `tray/windows.rs`.
@@ -753,7 +756,8 @@ export component MainWindow inherits Window {
         || player-show-streams-menu
         || player-show-cast-menu
         || player-show-playlist-drawer
-        || player-show-context-menu;
+        || player-show-context-menu
+        || (Live.is-channel && Live.guide-open);
     in-out property <int> settings-active-category: 0;
     in-out property <ServerDash> settings-sc-dash;
     in-out property <[ServerTorrentRow]> settings-sc-torrents: [];
@@ -827,7 +831,6 @@ export component MainWindow inherits Window {
     in-out property <color> settings-subtitles-background-color: #00000000;
     in-out property <color> settings-subtitles-outline-color: #000000ff;
     in-out property <string> settings-user-id: "";
-    in-out property <bool> settings-trakt-authenticated: false;
     in-out property <[string]> settings-streaming-server-urls: [];
     in-out property <[FoundServerRow]> settings-found-servers: [];
     in-out property <bool> settings-server-searching: false;
@@ -859,6 +862,7 @@ export component MainWindow inherits Window {
     in-out property <bool> update-dialog-open: false;
     in-out property <bool> onboarding-dialog-open: false;
     in-out property <styled-text> onboarding-changelog-text;
+    in-out property <bool> onboarding-changelog-empty: true;
     in-out property <string> update-dialog-version: "";
     in-out property <styled-text> update-dialog-notes;
     in-out property <bool> update-dialog-can-install: false;
@@ -912,7 +916,6 @@ export component MainWindow inherits Window {
     callback settings-change-subtitles-text-color(color);
     callback settings-change-subtitles-background-color(color);
     callback settings-change-subtitles-outline-color(color);
-    callback settings-toggle-trakt();
     callback settings-add-streaming-server-url(string);
     callback settings-delete-streaming-server-url(string);
     callback settings-select-streaming-server-url(string);
@@ -932,11 +935,7 @@ export component MainWindow inherits Window {
     in property <IconData> addons-icon;
     in property <IconData> settings-icon;
     in property <IconData> logout-icon;
-    in property <IconData> mail-icon;
-    in property <IconData> lock-icon;
     in property <IconData> search-icon;
-    in property <IconData> facebook-icon;
-    in property <IconData> apple-icon;
     in property <IconData> icon-link;
     in property <IconData> icon-magnet;
     in property <IconData> icon-download;
@@ -967,12 +966,8 @@ export component MainWindow inherits Window {
     callback toggle-fullscreen();
     callback open-external-url(string);
     callback submit-login(string, string);
-    callback submit-register(string, string, bool, bool, bool);
-    callback facebook-login();
-    callback apple-login();
+    callback submit-register(string, string);
     callback cancel-auth();
-    callback request-password-reset(string);
-    callback guest-login();
     callback logout();
     
     // Board page callback
@@ -1157,6 +1152,7 @@ export component MainWindow inherits Window {
         root.player-show-cast-menu = false;
         root.player-show-playlist-drawer = false;
         root.player-show-context-menu = false;
+        Live.guide-open = false;
     }
 
     public function focus-app-shortcuts() {
@@ -1168,14 +1164,15 @@ export component MainWindow inherits Window {
             || (menu == "audio" && root.player-show-audio-menu)
             || (menu == "speed" && root.player-show-speed-menu)
             || (menu == "stats" && root.player-show-stats-menu)
-            || (menu == "info" && root.player-show-playlist-drawer);
+            || (menu == "info" && (root.player-show-playlist-drawer || Live.guide-open));
         root.close-player-menus();
         if (!was-open) {
             root.player-show-subtitles-menu = menu == "subtitles";
             root.player-show-audio-menu = menu == "audio";
             root.player-show-speed-menu = menu == "speed";
             root.player-show-stats-menu = menu == "stats";
-            root.player-show-playlist-drawer = menu == "info";
+            root.player-show-playlist-drawer = menu == "info" && !Live.is-channel;
+            Live.guide-open = menu == "info" && Live.is-channel;
         }
         root.player-controls-visible = true;
         root.player-activity();
@@ -1213,34 +1210,36 @@ export component MainWindow inherits Window {
         }
     }
 
+    // Not while logging in: there the keys belong to the form.
+    private property <bool> page-shortcuts: !root.effective-show-player && !root.show-auth-page;
     app-shortcuts := FocusScope {
-        KeyBinding { keys: @keys("1"); enabled: !root.effective-show-player; activated => { root.tab-changed(0); } }
-        KeyBinding { keys: @keys("2"); enabled: !root.effective-show-player; activated => { root.tab-changed(1); } }
+        KeyBinding { keys: @keys("1"); enabled: root.page-shortcuts; activated => { root.tab-changed(0); } }
+        KeyBinding { keys: @keys("2"); enabled: root.page-shortcuts; activated => { root.tab-changed(1); } }
         KeyBinding {
             keys: @keys("3");
-            enabled: !root.effective-show-player;
+            enabled: root.page-shortcuts;
             activated => {
                 root.library-continue-watching-mode = false;
                 root.tab-changed(2);
             }
         }
-        KeyBinding { keys: @keys("4"); enabled: !root.effective-show-player; activated => { root.tab-changed(5); } }
-        KeyBinding { keys: @keys("5"); enabled: !root.effective-show-player; activated => { root.tab-changed(3); } }
-        KeyBinding { keys: @keys("6"); enabled: !root.effective-show-player; activated => { root.tab-changed(4); } }
-        KeyBinding { keys: @keys("7"); enabled: !root.effective-show-player; activated => { root.tab-changed(7); } }
-        KeyBinding { keys: @keys("0"); enabled: !root.effective-show-player; activated => { root.tab-changed(6); } }
-        KeyBinding { keys: @keys(Backspace); enabled: !root.effective-show-player; activated => { root.navigation-back(); } }
-        KeyBinding { keys: @keys(Control + Backspace); enabled: !root.effective-show-player; activated => { root.navigation-forward(); } }
+        KeyBinding { keys: @keys("4"); enabled: root.page-shortcuts; activated => { root.tab-changed(5); } }
+        KeyBinding { keys: @keys("5"); enabled: root.page-shortcuts; activated => { root.tab-changed(3); } }
+        KeyBinding { keys: @keys("6"); enabled: root.page-shortcuts; activated => { root.tab-changed(4); } }
+        KeyBinding { keys: @keys("7"); enabled: root.page-shortcuts; activated => { root.tab-changed(7); } }
+        KeyBinding { keys: @keys("0"); enabled: root.page-shortcuts; activated => { root.tab-changed(6); } }
+        KeyBinding { keys: @keys(Backspace); enabled: root.page-shortcuts; activated => { root.navigation-back(); } }
+        KeyBinding { keys: @keys(Control + Backspace); enabled: root.page-shortcuts; activated => { root.navigation-forward(); } }
         KeyBinding {
             keys: @keys(Control + "/");
-            enabled: !root.effective-show-player;
+            enabled: root.page-shortcuts;
             activated => {
                 root.shortcuts-modal-open = !root.shortcuts-modal-open;
             }
         }
         KeyBinding {
             keys: @keys(Control + G);
-            enabled: !root.effective-show-player;
+            enabled: root.page-shortcuts;
             activated => { root.gamepad-modal-open = !root.gamepad-modal-open; }
         }
         KeyBinding {
@@ -1278,25 +1277,23 @@ export component MainWindow inherits Window {
             width: 100%;
             height: 100%;
             unit: root.ui-unit;
-            error-message: root.debug-preview-enabled && root.debug-preview-page == -1
-                ? (root.debug-preview-state == "auth-error" ? "The email or password is incorrect." : "")
-                : error-message;
+            // Both ways: the page clears it, and a one-way binding would end there.
+            error-message <=> root.error-message;
             loading: root.debug-preview-enabled && root.debug-preview-page == -1
                 ? root.debug-preview-state == "auth-loading"
                 : loading;
             register-mode: root.debug-preview-enabled && root.debug-preview-page == -1
                 && root.debug-preview-state == "register";
-            mail-icon: mail-icon;
-            lock-icon: lock-icon;
-            facebook-icon: facebook-icon;
-            apple-icon: apple-icon;
-            submit-login(email, pass) => { submit-login(email, pass); }
-            submit-register(email, pass, tos, priv, mkt) => { submit-register(email, pass, tos, priv, mkt); }
-            facebook-login => { facebook-login(); }
-            apple-login => { apple-login(); }
+            server-url: root.server-url;
+            servers: root.settings-streaming-server-urls;
+            found-servers: root.settings-found-servers;
+            searching: root.settings-server-searching;
+            search-status: root.settings-server-search-status;
+            submit-login(email, password) => { submit-login(email, password); }
+            submit-register(email, password) => { submit-register(email, password); }
             cancel-auth => { cancel-auth(); }
-            request-password-reset(email) => { request-password-reset(email); }
-            guest-login => { guest-login(); }
+            server-chosen(server) => { root.settings-select-streaming-server-url(server); }
+            search-servers => { root.settings-search-streaming-servers(); }
         }
 
         if (root.show-main-shell) : VerticalLayout {
@@ -1437,21 +1434,21 @@ export component MainWindow inherits Window {
                                 border-color: Theme.accent;
                                 clip: true;
                             
-                                if (username == "" || username == "Guest") : Image {
+                                if (username == "") : Image {
                                     source: anonymous-icon;
                                     width: parent.width;
                                     height: parent.height;
                                     image-fit: cover;
                                 }
                             
-                                if (username != "" && username != "Guest" && (has-account-profile-image || has-avatar-image)) : Image {
+                                if (username != "" && (has-account-profile-image || has-avatar-image)) : Image {
                                     source: has-account-profile-image ? account-profile-image : avatar-image;
                                     width: parent.width;
                                     height: parent.height;
                                     image-fit: cover;
                                 }
                             
-                                if (username != "" && username != "Guest" && !has-account-profile-image && !has-avatar-image) : Image {
+                                if (username != "" && !has-account-profile-image && !has-avatar-image) : Image {
                                     source: default-avatar-icon;
                                     width: parent.width;
                                     height: parent.height;
@@ -1487,9 +1484,9 @@ export component MainWindow inherits Window {
                 }
 
                 if (root.profile-menu-open) : Rectangle {
-                    x: parent.width - 23 * root.ui-unit;
+                    x: parent.width - 26 * root.ui-unit;
                     y: 6.5 * root.ui-unit;
-                    width: 22 * root.ui-unit;
+                    width: 25 * root.ui-unit;
                     height: layout.preferred-height;
                     border-radius: 0.75 * root.ui-unit;
                     background: Theme.modal-background;
@@ -1514,19 +1511,19 @@ export component MainWindow inherits Window {
                                 clip: true;
                                 y: (parent.height - self.height) / 2;
 
-                                if (username == "" || username == "Guest") : Image {
+                                if (username == "") : Image {
                                     source: anonymous-icon;
                                     width: parent.width;
                                     height: parent.height;
                                     image-fit: cover;
                                 }
-                                if (username != "" && username != "Guest" && (has-account-profile-image || has-avatar-image)) : Image {
+                                if (username != "" && (has-account-profile-image || has-avatar-image)) : Image {
                                     source: has-account-profile-image ? account-profile-image : avatar-image;
                                     width: parent.width;
                                     height: parent.height;
                                     image-fit: cover;
                                 }
-                                if (username != "" && username != "Guest" && !has-account-profile-image && !has-avatar-image) : Image {
+                                if (username != "" && !has-account-profile-image && !has-avatar-image) : Image {
                                     source: default-avatar-icon;
                                     width: parent.width;
                                     height: parent.height;
@@ -1538,7 +1535,7 @@ export component MainWindow inherits Window {
                                 alignment: center;
                                 spacing: 0.5 * root.ui-unit;
                                 Text {
-                                    text: username == "" || username == "Guest" ? @tr("ANONYMOUS_USER" => "Anonymous user") : (root.account-profile-name != "" ? root.account-profile-name : username);
+                                    text: username == "" ? @tr("ANONYMOUS_USER" => "Anonymous user") : (root.account-profile-name != "" ? root.account-profile-name : username);
                                     color: Theme.text-primary;
                                     font-size: root.ui-unit;
                                     overflow: elide;
@@ -1551,7 +1548,7 @@ export component MainWindow inherits Window {
                                         TouchArea { mouse-cursor: pointer; clicked => { root.profile-menu-open = false; root.profile-picker-pin-id = ""; root.settings-account-profiles-refresh(); root.profile-picker-open = true; } }
                                     }
                                     Text {
-                                        text: username == "" || username == "Guest" ? @tr("Log in / Sign up") : @tr("LOG_OUT" => "Log out");
+                                        text: username == "" ? @tr("Log in / Sign up") : @tr("LOG_OUT" => "Log out");
                                         color: Theme.accent;
                                         font-size: 0.9 * root.ui-unit;
                                         font-weight: 600;
@@ -1559,7 +1556,7 @@ export component MainWindow inherits Window {
                                             mouse-cursor: pointer;
                                             clicked => {
                                                 root.profile-menu-open = false;
-                                                if (username == "" || username == "Guest") {
+                                                if (username == "") {
                                                     username = "";
                                                 } else {
                                                     root.logout();
@@ -1623,7 +1620,7 @@ export component MainWindow inherits Window {
                             icon-source: @image-url("assets/images/icons/help.svg");
                             clicked => {
                                 root.profile-menu-open = false;
-                                root.open-external-url("https://stremio.zendesk.com/");
+                                root.open-external-url("https://github.com/emanique/krikasplayer-app-windows/issues");
                             }
                         }
 
@@ -1631,29 +1628,11 @@ export component MainWindow inherits Window {
 
                         MenuButton {
                             unit: root.ui-unit;
-                            label: @tr("TERMS_OF_SERVICE" => "Terms of Service");
+                            label: @tr("Licences and credits");
                             show-icon: false;
                             clicked => {
                                 root.profile-menu-open = false;
-                                root.open-external-url("https://www.stremio.com/tos");
-                            }
-                        }
-                        MenuButton {
-                            unit: root.ui-unit;
-                            label: @tr("PRIVACY_POLICY" => "Privacy Policy");
-                            show-icon: false;
-                            clicked => {
-                                root.profile-menu-open = false;
-                                root.open-external-url("https://www.stremio.com/privacy");
-                            }
-                        }
-                        if (username != "" && username != "Guest") : MenuButton {
-                            unit: root.ui-unit;
-                            label: @tr("USER_PANEL" => "User Panel");
-                            show-icon: false;
-                            clicked => {
-                                root.profile-menu-open = false;
-                                root.open-external-url("https://www.stremio.com/acc-settings");
+                                root.open-external-url("https://github.com/emanique/krikasplayer-app-windows/blob/main/THIRD-PARTY.md");
                             }
                         }
                     }
@@ -2067,8 +2046,7 @@ export component MainWindow inherits Window {
                         anonymous-avatar: root.anonymous-icon;
                         default-avatar: root.default-avatar-icon;
                         has-avatar: root.has-avatar-image;
-                        authenticated: root.username != "" && root.username != "Guest";
-                        trakt-authenticated: settings-trakt-authenticated;
+                        authenticated: root.username != "";
                         pause-on-minimize: settings-pause-on-minimize;
                         quit-on-close: settings-quit-on-close;
                         export-loading: root.debug-preview-enabled && root.debug-preview-page == 4
@@ -2191,7 +2169,6 @@ export component MainWindow inherits Window {
                         change-subtitles-text-color(val) => { settings-change-subtitles-text-color(val); }
                         change-subtitles-background-color(val) => { settings-change-subtitles-background-color(val); }
                         change-subtitles-outline-color(val) => { settings-change-subtitles-outline-color(val); }
-                        toggle-trakt => { settings-toggle-trakt(); }
                         logout => { root.logout(); }
                         add-streaming-server-url(url) => { settings-add-streaming-server-url(url); }
                         delete-streaming-server-url(url) => { settings-delete-streaming-server-url(url); }
@@ -2234,7 +2211,7 @@ export component MainWindow inherits Window {
                         unit: root.ui-unit;
                         authenticated: root.debug-preview-enabled && root.debug-preview-page == 5
                             ? root.debug-preview-state != "signed-out"
-                            : username != "" && username != "Guest";
+                            : username != "";
                         loading: root.debug-preview-enabled && root.debug-preview-page == 5
                             ? root.debug-preview-state == "loading"
                             : calendar-loading;
@@ -3049,6 +3026,7 @@ export component MainWindow inherits Window {
             unit: root.ui-unit;
             open: root.onboarding-dialog-open;
             changelog-text: root.onboarding-changelog-text;
+            changelog-empty: root.onboarding-changelog-empty;
             available-languages: root.settings-interface-language-options;
             selected-upscaler-preset: root.player-active-shader-preset;
             upscaler-preset-available: root.player-shader-preset-available;
@@ -3105,7 +3083,7 @@ export component MainWindow inherits Window {
                 root.settings-change-pause-on-minimize(enabled);
             }
             open-github-requested => {
-                root.open-external-url("https://github.com/stremio/stremio-shell");
+                root.open-external-url("https://github.com/emanique/krikasplayer-app-windows");
             }
         }
 
@@ -3211,7 +3189,7 @@ export component MainWindow inherits Window {
                             clicked => {
                                 if (p.current) { root.profile-picker-open = false; }
                                 else if (p.has-pin) { root.profile-picker-pin-id = p.id; }
-                                else { root.settings-account-profile-switch(p.id, ""); root.profile-picker-open = false; }
+                                else { root.settings-account-profile-switch(p.id, ""); }
                             }
                         }
                     }
@@ -3225,19 +3203,34 @@ export component MainWindow inherits Window {
                 Rectangle {
                     width: 10 * root.ui-unit; height: 2.6 * root.ui-unit;
                     border-radius: 1.3 * root.ui-unit; background: Theme.overlay;
+                    if (pin.text == "") : Text {
+                        x: 1 * root.ui-unit; width: parent.width - 2 * root.ui-unit;
+                        text: "PIN"; color: Theme.text-secondary; font-size: root.ui-unit;
+                        vertical-alignment: center;
+                    }
                     pin := TextInput {
+                        // Ready to type, for each profile that asks for one.
+                        property <string> asked: root.profile-picker-pin-id;
+                        init => { self.focus(); }
+                        changed asked => { self.text = ""; self.focus(); }
                         x: 1 * root.ui-unit; width: parent.width - 2 * root.ui-unit;
                         vertical-alignment: center; input-type: password;
                         color: Theme.text-primary; font-size: root.ui-unit;
-                        accepted => { root.settings-account-profile-switch(root.profile-picker-pin-id, self.text); root.profile-picker-open = false; }
+                        accepted => { root.settings-account-profile-switch(root.profile-picker-pin-id, self.text); }
                     }
                 }
                 Rectangle {
                     width: 6 * root.ui-unit; height: 2.6 * root.ui-unit;
                     border-radius: 1.3 * root.ui-unit; background: Theme.accent;
-                    Text { text: "PIN OK"; color: white; font-size: root.ui-unit; }
-                    TouchArea { mouse-cursor: pointer; clicked => { root.settings-account-profile-switch(root.profile-picker-pin-id, pin.text); root.profile-picker-open = false; } }
+                    Text { text: @tr("Open"); color: white; font-size: root.ui-unit; }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.settings-account-profile-switch(root.profile-picker-pin-id, pin.text); } }
                 }
+            }
+            if (root.settings-account-profiles-status != "") : Text {
+                text: root.settings-account-profiles-status;
+                color: Theme.text-secondary;
+                font-size: root.ui-unit;
+                horizontal-alignment: center;
             }
             HorizontalLayout {
                 alignment: center;
@@ -3249,5 +3242,17 @@ export component MainWindow inherits Window {
                 }
             }
         }
+    }
+
+    if (Access.reset-open) : ResetPanel {
+        width: 100%;
+        height: 100%;
+        unit: root.ui-unit;
+    }
+
+    AccessDialogs {
+        width: 100%;
+        height: 100%;
+        unit: root.ui-unit;
     }
 }

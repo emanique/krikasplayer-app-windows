@@ -19,6 +19,8 @@ use stremio_core::{
 };
 
 mod http_cache;
+pub mod relay;
+pub mod servers;
 
 static HTTP_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 static TOKIO_HANDLE: OnceLock<Handle> = OnceLock::new();
@@ -108,13 +110,25 @@ fn get_http_client() -> &'static reqwest::Client {
         headers.insert("Origin", "https://app.strem.io".parse().unwrap());
         headers.insert("Referer", "https://app.strem.io/".parse().unwrap());
 
-        reqwest::Client::builder()
+        servers::client_builder()
             .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Stremio/4.4.168 Chrome/110.0.0.0 Safari/537.36")
             .default_headers(headers)
             .timeout(std::time::Duration::from_secs(15))
             .connect_timeout(std::time::Duration::from_secs(10))
             .build()
             .expect("Failed to build HTTP client")
+    })
+}
+
+/// The server refuses calls that say they come from a page of another site.
+fn get_server_client() -> &'static reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| {
+        servers::client_builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .build()
+            .expect("Failed to build the client of the server")
     })
 }
 
@@ -184,7 +198,10 @@ impl DesktopEnv {
         for<'de> OUT: Deserialize<'de> + Send + 'static,
     {
         let (parts, body) = request.into_parts();
-        let client = get_http_client();
+        let url = parts.uri.to_string();
+        let to_server = servers::accounts_server()
+            .is_some_and(|server| servers::host_of(server.as_str()) == servers::host_of(&url));
+        let client = if to_server { get_server_client() } else { get_http_client() };
         if let Some(cache_request) = http_cache::CacheRequest::classify(&parts) {
             return http_cache::fetch(cache_request, client.clone()).await;
         }
@@ -298,6 +315,11 @@ fn active_profile_scope() -> String {
         .read()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .clone()
+}
+
+/// The vault of the system, for what the app itself keeps there.
+pub fn credentials() -> &'static Arc<dyn credential_store::CredentialStore> {
+    credential_store()
 }
 
 fn credential_store() -> &'static Arc<dyn credential_store::CredentialStore> {
@@ -542,8 +564,14 @@ impl Env for DesktopEnv {
         IN: Serialize + Send + 'static,
         for<'de> OUT: Deserialize<'de> + Send + 'static,
     {
-        let uri = request.uri().clone();
-        let is_local = uri.host() == Some("127.0.0.1") || uri.host() == Some("localhost");
+        let (mut parts, body) = request.into_parts();
+        // The accounts are the ones of the chosen server.
+        parts.uri = match servers::route(&parts.uri) {
+            Ok(uri) => uri,
+            Err(error) => return future::ready(Err(EnvError::Fetch(error))).boxed(),
+        };
+        let is_local = matches!(parts.uri.host(), Some("127.0.0.1" | "localhost"));
+        let request = Request::from_parts(parts, body);
 
         if is_local && cfg!(feature = "in-process") {
             Self::fetch_in_process(request).boxed()

@@ -46,7 +46,7 @@ impl PreviewPlayer {
             state.worker_ready = false;
             state.loading = false;
             state.has_frame = false;
-            state.status = format!("Preview decoder unavailable: {message}");
+            state.status = crate::tr_format!("Preview decoder unavailable: %s", message);
             state.projection()
         };
         self.schedule_projection(projection);
@@ -73,11 +73,11 @@ impl PreviewPlayer {
             let playable = state.enabled && state.worker_ready && trailer.stream_url.is_some();
             state.loading = playable;
             state.status = if !state.enabled {
-                "Hover previews are off.".to_owned()
+                crate::i18n::tr("Hover previews are off.")
             } else if trailer.stream_url.is_none() {
-                "No trailer available for this title.".to_owned()
+                crate::i18n::tr("No trailer available for this title.")
             } else if !state.worker_ready {
-                "The preview decoder is unavailable.".to_owned()
+                crate::i18n::tr("The preview decoder is unavailable.")
             } else {
                 String::new()
             };
@@ -323,8 +323,8 @@ fn apply_metadata(ui: &MainWindow, trailer: &TrailerPreview) {
 
 fn unavailable_status(reason: &PreviewUnavailableReason) -> String {
     match reason {
-        PreviewUnavailableReason::NoVideo => "This trailer has no video track.".to_owned(),
-        other => format!("Preview unavailable: {}", other.summary()),
+        PreviewUnavailableReason::NoVideo => crate::i18n::tr("This trailer has no video track."),
+        other => crate::tr_format!("Preview unavailable: %s", other.summary()),
     }
 }
 

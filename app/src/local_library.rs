@@ -394,7 +394,7 @@ pub fn setup(
             let ui_weak = ui_weak.clone();
             let path = PathBuf::from(path.as_str());
             if let Some(ui) = ui_weak.upgrade() {
-                ui.set_local_library_scan_status("Scanning local media…".into());
+                ui.set_local_library_scan_status(crate::i18n::tr("Scanning local media…").into());
             }
             tokio::spawn(async move {
                 let result = async {
@@ -456,9 +456,9 @@ pub fn setup(
         while progress.changed().await.is_ok() {
             let current = progress.borrow().clone();
             let message = if current.complete {
-                format!("Local scan complete · {} items", current.matched)
+                crate::tr_format!("Local scan complete · %s items", current.matched)
             } else {
-                format!("Scanning local media · {} files checked", current.visited)
+                crate::tr_format!("Scanning local media · %s files checked", current.visited)
             };
             let weak = progress_weak.clone();
             let _ = slint::invoke_from_event_loop(move || {

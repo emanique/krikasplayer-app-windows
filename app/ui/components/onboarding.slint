@@ -34,6 +34,7 @@ export component OnboardingModal inherits Rectangle {
     in-out property <bool> seeding-enabled: false;
     in-out property <bool> pause-on-minimize-enabled: false;
     in-out property <styled-text> changelog-text;
+    in property <bool> changelog-empty;
 
     callback completed();
     callback skip();
@@ -417,7 +418,6 @@ export component OnboardingModal inherits Rectangle {
                     padding-left: 16px;
                     padding-right: 16px;
                     spacing: 12px;
-                    alignment: space-between;
 
                     Text {
                         text: @tr("Seek Duration");
@@ -427,15 +427,18 @@ export component OnboardingModal inherits Rectangle {
                         vertical-alignment: center;
                     }
 
-                    Slider {
-                        width: parent.width - 160px;
-                        height: 28px;
-                        minimum: 5.0;
-                        maximum: 30.0;
-                        value: root.seek-duration-seconds;
-                        changed(val) => {
-                            root.seek-duration-seconds = val;
-                            root.seek-duration-changed(val);
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Slider {
+                            height: 1.2 * self.unit;
+                            minimum: 5.0;
+                            maximum: 30.0;
+                            value: root.seek-duration-seconds;
+                            changed(val) => {
+                                root.seek-duration-seconds = val;
+                                root.seek-duration-changed(val);
+                            }
                         }
                     }
 
@@ -742,6 +745,12 @@ export component OnboardingModal inherits Rectangle {
                         padding: 14px;
                         spacing: 10px;
 
+                        if (root.changelog-empty) : Text {
+                            text: @tr("What is new in each version is on GitHub.");
+                            color: Theme.text-secondary;
+                            font-size: 12px;
+                            horizontal-alignment: center;
+                        }
                         StyledText {
                             width: parent.width;
                             text: root.changelog-text;
@@ -757,7 +766,7 @@ export component OnboardingModal inherits Rectangle {
                 alignment: center;
 
                 ButtonSurface {
-                    width: 210px;
+                    width: github.preferred-width + 32px;
                     height: 36px;
                     border-radius: 18px;
                     background: Theme.overlay;
@@ -765,7 +774,7 @@ export component OnboardingModal inherits Rectangle {
                     border-color: Theme.card-border;
                     clicked => { root.open-github-requested(); }
 
-                    HorizontalLayout {
+                    github := HorizontalLayout {
                         width: parent.width;
                         height: parent.height;
                         spacing: 8px;

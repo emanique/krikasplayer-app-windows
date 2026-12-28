@@ -1,3 +1,4 @@
+import { Access } from "../access.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme, IconData } from "../theme.slint";
 import { IconAction, MenuButton, PillButton } from "../components/button.slint";
@@ -493,7 +494,6 @@ export component SettingsPage inherits Rectangle {
     in property <image> default-avatar;
     in property <bool> has-avatar: false;
     in property <bool> authenticated: false;
-    in property <bool> trakt-authenticated: false;
     in-out property <color> subtitles-text-color: #ffffffff;
     in-out property <color> subtitles-background-color: #00000000;
     in-out property <color> subtitles-outline-color: #000000ff;
@@ -594,7 +594,6 @@ export component SettingsPage inherits Rectangle {
     callback change-pause-on-minimize(bool);
     callback change-quit-on-close(bool);
     callback logout;
-    callback toggle-trakt;
     callback change-subtitles-text-color(color);
     callback change-subtitles-background-color(color);
     callback change-subtitles-outline-color(color);
@@ -646,7 +645,7 @@ export component SettingsPage inherits Rectangle {
     in-out property <[HotkeyItem]> hotkey-items: [];
     in-out property <string> hotkey-conflict: "";
 
-    // Stremio account profiles (Manage profiles)
+    // Account profiles (Manage profiles)
     in property <[AccountProfileItem]> account-profiles: [];
     in property <[image]> account-avatar-images: [];
     in property <string> account-profiles-status: "";
@@ -729,14 +728,15 @@ export component SettingsPage inherits Rectangle {
 
                 if (root.active-category == 11) : SettingsSection {
                     unit: root.unit;
-                    width: 62 * root.unit;
+                    width: clamp(root.width - 27 * root.unit, 40 * root.unit, 62 * root.unit);
                     title: @tr("Server Config · Server settings");
-                    Text { height: 2.4 * root.unit; text: root.sc-dash.kind + " · " + root.sc-dash.url + "  ·  each change is saved on the server itself"; color: Theme.text-primary; opacity: 0.55; font-size: 0.85 * root.unit; vertical-alignment: top; overflow: elide; }
+                    Text { height: 2.4 * root.unit; text: root.sc-dash.kind + " · " + root.sc-dash.url + @tr("  ·  each change is saved on the server itself"); color: Theme.text-primary; opacity: 0.55; font-size: 0.85 * root.unit; vertical-alignment: top; overflow: elide; }
                     if (root.sc-dash.status != "") : Text { height: 2.6 * root.unit; text: root.sc-dash.status; color: #e8c66a; font-size: 0.9 * root.unit; vertical-alignment: center; }
                     for row in root.sc-settings : VerticalLayout {
                         if (row.kind == "section") : SettingsSubheader { unit: root.unit; title: row.label; }
                         if (row.kind != "section") : Rectangle {
                             background: Theme.overlay;
+                            min-height: about.preferred-height + explained.preferred-height + 2.2 * root.unit;
                             HorizontalLayout {
                                 padding-left: 1.4 * root.unit;
                                 padding-right: 1.4 * root.unit;
@@ -744,11 +744,12 @@ export component SettingsPage inherits Rectangle {
                                 padding-bottom: 0.9 * root.unit;
                                 spacing: 2 * root.unit;
                                 VerticalLayout {
-                                    horizontal-stretch: 1;
+                                    // Said here, so that the height of the wrapped text is known.
+                                    width: clamp(root.width - 27 * root.unit, 40 * root.unit, 62 * root.unit) - 24.8 * root.unit;
                                     alignment: center;
                                     spacing: 0.3 * root.unit;
-                                    Text { text: row.label; color: Theme.text-primary; font-size: root.unit; font-weight: 500; wrap: word-wrap; }
-                                    Text { text: row.description; color: Theme.text-primary; opacity: 0.5; font-size: 0.82 * root.unit; wrap: word-wrap; }
+                                    about := Text { text: row.label; color: Theme.text-primary; font-size: root.unit; font-weight: 500; wrap: word-wrap; }
+                                    explained := Text { text: row.description; color: Theme.text-primary; opacity: 0.5; font-size: 0.82 * root.unit; wrap: word-wrap; }
                                 }
                                 VerticalLayout {
                                     width: 20 * root.unit;
@@ -787,7 +788,7 @@ export component SettingsPage inherits Rectangle {
                 }
                 if (root.active-category == 9) : SettingsSection {
                     unit: root.unit;
-                    width: 62 * root.unit;
+                    width: clamp(root.width - 27 * root.unit, 40 * root.unit, 62 * root.unit);
                     title: @tr("Server Config · Dashboard");
                     SettingsCard {
                         unit: root.unit;
@@ -802,7 +803,7 @@ export component SettingsPage inherits Rectangle {
                                 horizontal-stretch: 1;
                                 alignment: center;
                                 spacing: 0.3 * root.unit;
-                                Text { text: root.sc-dash.kind + (root.sc-dash.online ? " · Online" : " · Offline"); color: Theme.text-primary; font-size: 1.1 * root.unit; font-weight: 600; }
+                                Text { text: root.sc-dash.kind + (root.sc-dash.online ? @tr(" · Online") : @tr(" · Offline")); color: Theme.text-primary; font-size: 1.1 * root.unit; font-weight: 600; }
                                 Text { text: root.sc-dash.url; color: Theme.text-primary; opacity: 0.55; font-size: 0.85 * root.unit; overflow: elide; }
                             }
                             VerticalLayout {
@@ -833,7 +834,7 @@ export component SettingsPage inherits Rectangle {
                         for t in root.sc-torrents : HorizontalLayout {
                             height: 3.5 * root.unit;
                             spacing: root.unit;
-                            Text { horizontal-stretch: 1; text: (t.playing ? "Playing · " : "") + t.title; color: Theme.text-primary; font-size: 0.95 * root.unit; vertical-alignment: center; overflow: elide; }
+                            Text { horizontal-stretch: 1; text: (t.playing ? @tr("Playing · ") : "") + t.title; color: Theme.text-primary; font-size: 0.95 * root.unit; vertical-alignment: center; overflow: elide; }
                             VerticalLayout { width: 9 * root.unit; alignment: center; ScBar { fraction: t.progress; } }
                             Text { width: 3.5 * root.unit; text: Math.round(t.progress * 100) + "%"; color: Theme.text-primary; opacity: 0.7; font-size: 0.85 * root.unit; vertical-alignment: center; horizontal-alignment: right; }
                             Text { width: 6 * root.unit; text: t.speed; color: Theme.text-primary; opacity: 0.7; font-size: 0.85 * root.unit; vertical-alignment: center; horizontal-alignment: right; }
@@ -860,7 +861,7 @@ export component SettingsPage inherits Rectangle {
                 }
                 if (root.active-category == 10) : SettingsSection {
                     unit: root.unit;
-                    width: 62 * root.unit;
+                    width: clamp(root.width - 27 * root.unit, 40 * root.unit, 62 * root.unit);
                     title: @tr("Server Config · Cache Config");
                     Text { height: 2.4 * root.unit; text: root.sc-dash.kind + " · " + root.sc-dash.url; color: Theme.text-primary; opacity: 0.55; font-size: 0.85 * root.unit; vertical-alignment: top; overflow: elide; }
                     SettingsCard {
@@ -910,7 +911,7 @@ export component SettingsPage inherits Rectangle {
                             unit: root.unit;
                             label: root.sc-upload-film != "" ? root.sc-upload-film : @tr("Film");
                             description: @tr("Video file (mkv, mp4, avi...). It goes into the cache and MyPlaylist for every account.");
-                            ScButton { unit: root.unit; width: 9 * root.unit; label: @tr("Choose film"); enabled: root.sc-busy == ""; clicked => { root.sc-action("pick-film", ""); } }
+                            ScButton { unit: root.unit; width: 10.5 * root.unit; label: @tr("Choose film"); enabled: root.sc-busy == ""; clicked => { root.sc-action("pick-film", ""); } }
                         }
                         SettingsOption {
                             unit: root.unit;
@@ -919,7 +920,7 @@ export component SettingsPage inherits Rectangle {
                             HorizontalLayout {
                                 spacing: 0.5 * root.unit;
                                 if (root.sc-upload-subs != "") : ScButton { unit: root.unit; width: 9 * root.unit; label: @tr("Without subtitles"); enabled: root.sc-busy == ""; clicked => { root.sc-action("clear-film-subs", ""); } }
-                                ScButton { unit: root.unit; width: 9 * root.unit; label: @tr("Choose subtitles"); enabled: root.sc-busy == ""; clicked => { root.sc-action("pick-film-subs", ""); } }
+                                ScButton { unit: root.unit; width: 12.5 * root.unit; label: @tr("Choose subtitles"); enabled: root.sc-busy == ""; clicked => { root.sc-action("pick-film-subs", ""); } }
                             }
                         }
                         SettingsOption {
@@ -951,19 +952,27 @@ export component SettingsPage inherits Rectangle {
                         }
                         if (root.sc-items.length == 0) : Text { height: 3.5 * root.unit; text: @tr("No torrents here."); color: Theme.text-primary; opacity: 0.55; font-size: 0.9 * root.unit; vertical-alignment: center; }
                         for it in root.sc-items : VerticalLayout {
+                            // In a narrow window the name goes above, or there is no room for it.
+                            if (root.width < 82 * root.unit) : VerticalLayout {
+                                spacing: 0.25 * root.unit;
+                                Text { text: it.title; color: Theme.text-primary; font-size: 0.95 * root.unit; font-weight: 600; overflow: elide; }
+                                Text { text: it.size + " · " + it.detail; color: Theme.text-primary; opacity: 0.5; font-size: 0.78 * root.unit; overflow: elide; }
+                            }
                             HorizontalLayout {
                                 height: 4.8 * root.unit;
                                 spacing: 0.8 * root.unit;
-                                VerticalLayout {
+                                if (root.width >= 82 * root.unit) : VerticalLayout {
                                     horizontal-stretch: 1;
                                     alignment: center;
                                     spacing: 0.25 * root.unit;
                                     Text { text: it.title; color: Theme.text-primary; font-size: 0.95 * root.unit; font-weight: 600; overflow: elide; }
                                     Text { text: it.detail; color: Theme.text-primary; opacity: 0.5; font-size: 0.78 * root.unit; overflow: elide; }
                                 }
-                                Text { width: 5 * root.unit; text: it.size; color: Theme.text-primary; opacity: 0.8; font-size: 0.85 * root.unit; vertical-alignment: center; }
+                                if (root.width >= 82 * root.unit) : Text { width: 5 * root.unit; text: it.size; color: Theme.text-primary; opacity: 0.8; font-size: 0.85 * root.unit; vertical-alignment: center; }
                                 VerticalLayout {
-                                    width: 9 * root.unit;
+                                    min-width: 5 * root.unit;
+                                    preferred-width: 9 * root.unit;
+                                    horizontal-stretch: root.width < 82 * root.unit ? 1 : 0;
                                     alignment: center;
                                     spacing: 0.35 * root.unit;
                                     Text { text: it.state; color: it.playing ? #3cc47c : Theme.text-primary; font-size: 0.82 * root.unit; overflow: elide; }
@@ -978,7 +987,7 @@ export component SettingsPage inherits Rectangle {
                                     alignment: center;
                                     ScButton {
                                         unit: root.unit;
-                                        width: 6 * root.unit;
+                                        width: 7.5 * root.unit;
                                         label: root.sc-open-hash == it.hash ? @tr("Close") : @tr("Files");
                                         clicked => { root.sc-action("files", root.sc-open-hash == it.hash ? "" : it.hash); }
                                     }
@@ -998,7 +1007,7 @@ export component SettingsPage inherits Rectangle {
                                     ScButton {
                                         unit: root.unit;
                                         danger: true;
-                                        width: 6 * root.unit;
+                                        width: 8 * root.unit;
                                         label: it.playing ? @tr("Playing") : @tr("Delete");
                                         enabled: !it.playing;
                                         clicked => { root.sc-confirm-hash = it.hash; root.sc-confirm-title = it.title; }
@@ -1020,10 +1029,10 @@ export component SettingsPage inherits Rectangle {
                                         Text { width: 5 * root.unit; text: f.size; color: Theme.text-primary; opacity: 0.55; font-size: 0.8 * root.unit; vertical-alignment: center; }
                                         VerticalLayout {
                                             alignment: center;
-                                            width: 7.5 * root.unit;
+                                            width: 12 * root.unit;
                                             if (f.kind != "PT") : ScButton {
                                                 unit: root.unit;
-                                                width: 7.5 * root.unit;
+                                                width: 12 * root.unit;
                                                 label: f.kind == "FILM" && !f.present ? @tr("Not on disk") : @tr("Download");
                                                 enabled: f.present && root.sc-busy == "";
                                                 clicked => { root.sc-action(f.kind == "FILM" ? "dl-file" : "dl-sub", it.hash + "|" + f.key + "|" + f.name); }
@@ -1052,7 +1061,7 @@ export component SettingsPage inherits Rectangle {
                                         height: 3 * root.unit;
                                         spacing: 0.8 * root.unit;
                                         Text { horizontal-stretch: 1; text: root.sc-busy != "" ? root.sc-busy : @tr("Add subtitles to this film (offered by MyPlaylist to every account)"); color: Theme.text-primary; opacity: 0.7; font-size: 0.85 * root.unit; vertical-alignment: center; overflow: elide; }
-                                        VerticalLayout { alignment: center; ScButton { unit: root.unit; width: 9 * root.unit; label: @tr("Send subtitles"); enabled: root.sc-busy == ""; clicked => { root.sc-action("add-subs", it.hash); } } }
+                                        VerticalLayout { alignment: center; ScButton { unit: root.unit; width: 11 * root.unit; label: @tr("Send subtitles"); enabled: root.sc-busy == ""; clicked => { root.sc-action("add-subs", it.hash); } } }
                                     }
                                 }
                             }
@@ -1818,7 +1827,7 @@ export component SettingsPage inherits Rectangle {
                         }
                         SettingsOption {
                             unit: root.unit;
-                            label: "TheIntroDB API Key";
+                            label: @tr("TheIntroDB API Key");
                             description: @tr("Optional API Key for TheIntroDB Premium.");
                             NativeTextField {
                                 width: 16 * root.unit;
@@ -1855,27 +1864,6 @@ export component SettingsPage inherits Rectangle {
                     title: @tr("SETTINGS_NAV_INTEGRATIONS" => "Integrations");
                     SettingsCard {
                         unit: root.unit;
-                        SettingsOption {
-                            unit: root.unit;
-                            label: @tr("SETTINGS_TRAKT" => "Trakt Scrobbling");
-                            PillButton {
-                                width: 16 * root.unit;
-                                unit: root.unit;
-                                label: root.trakt-authenticated
-                                    ? @tr("LOG_OUT" => "Log out")
-                                    : @tr("SETTINGS_TRAKT_AUTHENTICATE" => "Authenticate");
-                                outlined: true;
-                                enabled: root.authenticated;
-                                clicked => { root.toggle-trakt(); }
-                            }
-                        }
-                        if (root.authenticated) : SettingsLink {
-                            unit: root.unit;
-                            label: @tr("SETTINGS_SUBSCRIBE_CALENDAR" => "Subscribe to calendar");
-                            clicked => {
-                                root.open-external-url("https://www.strem.io/calendar/" + root.user-id + ".ics");
-                            }
-                        }
                         IntegrationsManager {
                             width: 100%;
                             configured: root.configured-integrations;
@@ -1986,7 +1974,7 @@ export component SettingsPage inherits Rectangle {
                             spacing: root.unit;
                             Text {
                                 horizontal-stretch: 1;
-                                text: u + (u == root.server-url + "/" || u == root.server-url ? "   (in use)" : "");
+                                text: (u == "http://127.0.0.1:11470/" ? @tr("This device") : Access.name-of(u)) + (u == root.server-url + "/" || u == root.server-url ? @tr("   (in use)") : "");
                                 color: Theme.text-primary;
                                 opacity: 0.8;
                                 font-size: 0.9 * root.unit;
@@ -2037,7 +2025,7 @@ export component SettingsPage inherits Rectangle {
                             spacing: root.unit;
                             Text {
                                 horizontal-stretch: 1;
-                                text: s.name + "  ·  " + s.url + (s.url == root.server-url + "/" || s.url == root.server-url ? "   (in use)" : "");
+                                text: s.name + (s.url == root.server-url + "/" || s.url == root.server-url ? @tr("   (in use)") : "");
                                 color: Theme.text-primary;
                                 opacity: 0.8;
                                 font-size: 0.9 * root.unit;
@@ -2067,17 +2055,17 @@ export component SettingsPage inherits Rectangle {
                         }
                         SettingsOption {
                             label: @tr("Add streaming server");
-                            description: @tr("For example https://192-168-1-10.abc123.stremio.rocks:12470");
+                            description: @tr("The address of the server, such as 192.168.1.20");
                             HorizontalLayout {
                                 spacing: 0.5 * root.unit;
                                 NativeTextField {
                                     width: 10.5 * root.unit;
                                     text <=> root.new-streaming-server-url;
-                                    placeholder-text: "https://…:12470";
+                                    placeholder-text: "192.168.1.20";
                                     accepted => { root.select-streaming-server-url(root.new-streaming-server-url); }
                                 }
                                 PillButton {
-                                    width: 5 * root.unit;
+                                    width: 8 * root.unit;
                                     label: @tr("Save");
                                     clicked => { root.select-streaming-server-url(root.new-streaming-server-url); }
                                 }
@@ -2128,7 +2116,7 @@ export component SettingsPage inherits Rectangle {
                             }
                         }
                         if (root.account-can-manage) : Rectangle {
-                            width: 7 * root.unit;
+                            width: max(7 * root.unit, add-label.preferred-width + 1.2 * root.unit);
                             height: 8.5 * root.unit;
                             border-radius: root.unit;
                             background: root.account-selected-id == "new" ? Theme.overlay : (add-ta.has-hover ? Theme.overlay.with-alpha(0.5) : transparent);
@@ -2151,7 +2139,7 @@ export component SettingsPage inherits Rectangle {
                                         Text { text: "+"; color: Theme.text-primary; font-size: 2 * root.unit; horizontal-alignment: center; vertical-alignment: center; }
                                     }
                                 }
-                                Text { text: @tr("USER_PROFILES_ADD_PROFILE" => "Add profile"); color: Theme.text-primary; font-size: 0.9 * root.unit; font-weight: 600; horizontal-alignment: center; }
+                                add-label := Text { text: @tr("USER_PROFILES_ADD_PROFILE" => "Add profile"); color: Theme.text-primary; font-size: 0.9 * root.unit; font-weight: 600; horizontal-alignment: center; }
                             }
                         }
                     }
@@ -2196,7 +2184,7 @@ export component SettingsPage inherits Rectangle {
                                 unit: root.unit;
                                 label: @tr("PASSWORD_PIN" => "PIN");
                                 description: @tr("USER_PROFILES_PIN_DESC" => "Lock the profile with 4-digit code");
-                                NativeTextField { width: 16 * root.unit; unit: root.unit; text <=> root.account-form-pin; placeholder-text: @tr("USER_PROFILES_SET_PIN" => "Set a PIN"); }
+                                NativeTextField { width: 16 * root.unit; unit: root.unit; input-type: InputType.password; text <=> root.account-form-pin; placeholder-text: @tr("USER_PROFILES_SET_PIN" => "Set a PIN"); }
                             }
                         }
                         Rectangle { height: root.unit; }
@@ -2209,7 +2197,7 @@ export component SettingsPage inherits Rectangle {
                                 clicked => { root.account-profile-save(root.account-selected-id == "new" ? "" : root.account-selected-id, root.account-form-name, root.account-form-avatar, root.account-form-pin); }
                             }
                             if (root.account-selected-id != "new") : PillButton {
-                                width: 12 * root.unit; unit: root.unit; outlined: true;
+                                width: 15 * root.unit; unit: root.unit; outlined: true;
                                 label: @tr("USER_PROFILES_SWITCH_PROFILE" => "Switch to this profile");
                                 clicked => { root.account-profile-switch(root.account-selected-id, root.account-form-pin); }
                             }
@@ -2272,11 +2260,7 @@ export component SettingsPage inherits Rectangle {
                                             ? @tr("LOG_OUT" => "Log out")
                                             : @tr("LOG_IN_SIGN_UP" => "Log in / Sign up");
                                         clicked => {
-                                            if (root.authenticated) {
-                                                root.logout();
-                                            } else {
-                                                root.open-external-url("https://web.stremio.com/#/intro");
-                                            }
+                                            root.logout();
                                         }
                                     }
                                 }
@@ -2290,7 +2274,7 @@ export component SettingsPage inherits Rectangle {
                             unit: root.unit;
                             label: @tr("SETTINGS_CHANGE_PASSWORD" => "Change password");
                             clicked => {
-                                root.open-external-url("https://www.strem.io/reset-password/" + root.user-email);
+                                Access.open-reset(root.user-email);
                             }
                         }
                     }
@@ -2319,11 +2303,6 @@ export component SettingsPage inherits Rectangle {
                                 enabled: !root.export-loading;
                                 clicked => { root.export-data(); }
                             }
-                        }
-                        SettingsLink {
-                            unit: root.unit;
-                            label: @tr("SETTINGS_REQ_EXPORT" => "Request data export");
-                            clicked => { root.export-data(); }
                         }
                         SettingsOption {
                             unit: root.unit;
@@ -2359,15 +2338,6 @@ export component SettingsPage inherits Rectangle {
                             import-player-layout(path) => { root.operations-import-player-layout(path); }
                             export-player-layout(path) => { root.operations-export-player-layout(path); }
                             reset-customization => { root.operations-reset-customization(); }
-                        }
-                    }
-                    SettingsSubheader { unit: root.unit; title: @tr("SETTINGS_ACCOUNT_DELETION" => "Account deletion"); }
-                    SettingsCard {
-                        unit: root.unit;
-                        SettingsLink {
-                            unit: root.unit;
-                            label: @tr("SETTINGS_ACC_DELETE" => "Request account deletion");
-                            clicked => { root.open-external-url("https://stremio.zendesk.com/hc/en-us/articles/360021428911-How-to-delete-my-account"); }
                         }
                     }
                 }
@@ -2568,7 +2538,7 @@ export component SettingsPage inherits Rectangle {
                         SettingsLink {
                             unit: root.unit;
                             label: @tr("SETTINGS_SUPPORT" => "Contact support");
-                            clicked => { root.open-external-url("https://stremio.zendesk.com/hc/en-us"); }
+                            clicked => { root.open-external-url("https://github.com/emanique/krikasplayer-app-windows/issues"); }
                         }
                     }
                     SettingsSubheader { unit: root.unit; title: @tr("ABOUT_STREMIO" => "About KriKas Player"); }
@@ -2585,18 +2555,13 @@ export component SettingsPage inherits Rectangle {
                         unit: root.unit;
                         SettingsLink {
                             unit: root.unit;
-                            label: @tr("TERMS_OF_SERVICE" => "Terms of Service");
-                            clicked => { root.open-external-url("https://www.stremio.com/tos"); }
-                        }
-                        SettingsLink {
-                            unit: root.unit;
-                            label: @tr("PRIVACY_POLICY" => "Privacy Policy");
-                            clicked => { root.open-external-url("https://www.stremio.com/privacy"); }
+                            label: @tr("Licences and credits");
+                            clicked => { root.open-external-url("https://github.com/emanique/krikasplayer-app-windows/blob/main/THIRD-PARTY.md"); }
                         }
                         SettingsLink {
                             unit: root.unit;
                             label: @tr("SETTINGS_SOURCE_CODE" => "Source code");
-                            clicked => { root.open-external-url("https://github.com/stremio/stremio-native"); }
+                            clicked => { root.open-external-url("https://github.com/emanique/krikasplayer-app-windows"); }
                         }
                     }
                 }

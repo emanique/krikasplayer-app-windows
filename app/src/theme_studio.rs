@@ -131,7 +131,7 @@ mod tests {
             Color::from_rgb_u8(0xff, 0xff, 0xff),
         );
         assert_eq!(theme.text_primary, "#FFFFFFFF");
-        assert_eq!(theme.text_secondary, "#FFFFFFB3");
-        assert_eq!(theme.text_muted, "#FFFFFF80");
+        assert_eq!(theme.text_secondary, "#FFFFFFB2");
+        assert_eq!(theme.text_muted, "#FFFFFF7F");
     }
 }

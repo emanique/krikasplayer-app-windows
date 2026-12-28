@@ -316,10 +316,10 @@ pub fn setup(
         let navigation = navigation.clone();
         move |id| {
             let id = id.to_string();
-            let saved_stream = runtime.model().ok().and_then(|model| {
+            let found = runtime.model().ok().and_then(|model| {
                 let item = model.ctx.library.items.get(&id)?;
-                let video_id = item.state.video_id.as_ref()?;
-                model
+                let video_id = item.state.video_id.clone().unwrap_or_else(|| id.clone());
+                let saved_stream = model
                     .ctx
                     .streams
                     .items
@@ -327,11 +327,27 @@ pub fn setup(
                         meta_id: id.clone(),
                         video_id: video_id.clone(),
                     })
-                    .cloned()
+                    .cloned();
+                Some((item.r#type.clone(), video_id, saved_stream))
             });
-            if let (Some(ui), Some(saved_stream)) = (ui_weak.upgrade(), saved_stream) {
+            let (Some(ui), Some((media_type, video_id, saved_stream))) = (ui_weak.upgrade(), found) else {
+                return;
+            };
+            if let Some(saved_stream) = saved_stream {
                 crate::deep_link::open_saved_stream(&ui, &runtime, &navigation, saved_stream);
+                return;
             }
+            // Started on another device.
+            let title = (media_type.clone(), id.clone(), video_id.clone());
+            let otherwise = {
+                let runtime = runtime.clone();
+                let navigation = navigation.clone();
+                move |ui: &MainWindow| {
+                    crate::models::details::load_meta_details_for_video(&runtime, id.clone(), Some(media_type), Some(video_id));
+                    crate::models::details::open_details_route(ui, &runtime, &navigation, &id);
+                }
+            };
+            crate::deep_link::open_started_elsewhere(&ui, &runtime, &navigation, title, otherwise);
         }
     });
 }
@@ -364,7 +380,7 @@ pub fn sync<F: LibraryFilter>(
         .map(|q| q.clone())
         .unwrap_or_default();
     let normalized_query = query.to_lowercase();
-    let (authenticated, notification_counts, saved_stream_keys) = runtime
+    let (authenticated, notification_counts) = runtime
         .model()
         .ok()
         .map(|model| {
@@ -375,14 +391,7 @@ pub fn sync<F: LibraryFilter>(
                 .iter()
                 .map(|(id, items)| (id.clone(), items.len()))
                 .collect::<std::collections::HashMap<_, _>>();
-            let saved_stream_keys = model
-                .ctx
-                .streams
-                .items
-                .keys()
-                .cloned()
-                .collect::<std::collections::HashSet<_>>();
-            (model.ctx.profile.auth.is_some(), counts, saved_stream_keys)
+            (model.ctx.profile.auth.is_some(), counts)
         })
         .unwrap_or_default();
     ui.set_library_authenticated(authenticated);
@@ -477,12 +486,8 @@ pub fn sync<F: LibraryFilter>(
                         .min(99),
                 )
                 .unwrap_or(99),
-                can_play: item.state.video_id.as_ref().is_some_and(|video_id| {
-                    saved_stream_keys.contains(&StreamsItemKey {
-                        meta_id: item.id.clone(),
-                        video_id: video_id.clone(),
-                    })
-                }),
+                // What was started on another device opens too: the account knows its source.
+                can_play: item.state.video_id.is_some(),
             });
         }
         visible_items

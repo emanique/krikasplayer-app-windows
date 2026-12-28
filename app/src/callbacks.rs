@@ -95,7 +95,7 @@ pub fn setup_ui_callbacks(
                 tracing::warn!(selection_id = %selection_id, "playback selection expired");
                 if let Some(ui) = ui_weak.upgrade() {
                     ui.set_error_message(
-                        "That stream is no longer available. Choose it again.".into(),
+                        crate::i18n::tr("That stream is no longer available. Choose it again.").into(),
                     );
                 }
                 return;
@@ -216,7 +216,7 @@ pub fn setup_ui_callbacks(
                 );
             } else {
                 ui.set_error_message(
-                    "Clipboard does not contain a valid URL or magnet link.".into(),
+                    crate::i18n::tr("Clipboard does not contain a valid URL or magnet link.").into(),
                 );
             }
         }
@@ -312,7 +312,7 @@ pub fn setup_ui_callbacks(
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(ui) = ui_weak.upgrade() {
                                 ui.set_error_message(
-                                    "No magnet link available for this stream.".into(),
+                                    crate::i18n::tr("No magnet link available for this stream.").into(),
                                 );
                             }
                         });
@@ -344,7 +344,7 @@ pub fn setup_ui_callbacks(
                             .selected
                             .as_ref()
                             .map(|selected| selected.meta_path.id.clone())
-                            .unwrap_or_else(|| "Stremio download".to_owned()),
+                            .unwrap_or_else(|| crate::i18n::tr("Downloaded video")),
                     )
                 };
 
@@ -386,7 +386,7 @@ pub fn setup_ui_callbacks(
                     } else {
                         show_download_error(
                             &ui_weak,
-                            "No download link is available for this stream.".to_owned(),
+                            crate::i18n::tr("No download link is available for this stream."),
                         );
                     }
                 }
@@ -395,7 +395,8 @@ pub fn setup_ui_callbacks(
     });
 
     ui.on_open_external_url(|url| {
-        let url = url.to_string();
+        // The browser does not know the certificate of the server.
+        let url = core_env::servers::plain_address(&url);
         if let Err(error) = open::that(&url) {
             tracing::error!(%error, %url, "failed to open external url");
         }

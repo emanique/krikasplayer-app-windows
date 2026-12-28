@@ -118,7 +118,7 @@ mod tests {
         crate::paths::initialize_at(root.clone()).unwrap();
         super::set_port(TEST_PORT);
         let http = format!("TCP 127.0.0.1:{TEST_PORT}");
-        let connector = AppServerConnector::new(format!("http://127.0.0.1:{TEST_PORT}"));
+        let connector = AppServerConnector::new(format!("http://127.0.0.1:{TEST_PORT}"), reqwest::Client::new());
         let before = open_ports();
         for round in 1..=2 {
             super::set_wanted(true).await.unwrap();

@@ -45,7 +45,7 @@ enum DeepLink {
     Error(String),
 }
 
-struct PlayerDeepLink {
+pub(crate) struct PlayerDeepLink {
     selected: PlayerSelected,
     media_type: Option<String>,
     media_id: Option<String>,
@@ -86,7 +86,7 @@ pub fn handle(
         Ok(deep_link) => deep_link,
         Err(error) => {
             tracing::warn!(%error, "unsupported or malformed deep link");
-            ui.set_error_message(format!("Could not open link: {error}").into());
+            ui.set_error_message(crate::tr_format!("Could not open link: %s", error).into());
             show_window(ui);
             return;
         }
@@ -212,9 +212,9 @@ fn parse_stremio(url: Url) -> anyhow::Result<DeepLink> {
         "calendar" => parse_calendar(&segments),
         "addons" => parse_addons(&segments),
         "error" => Ok(DeepLink::Error(
-            query_value(&url, "message").unwrap_or_else(|| "The link reported an error".to_owned()),
+            query_value(&url, "message").unwrap_or_else(|| crate::i18n::tr("The link reported an error")),
         )),
-        unknown => Err(anyhow::anyhow!("unsupported Stremio route {unknown:?}")),
+        unknown => Err(anyhow::anyhow!("unsupported route {unknown:?}")),
     }
 }
 
@@ -481,7 +481,7 @@ fn open_player(
         .as_deref()
         .or(player.selected.stream.name.as_deref())
         .or(player.media_id.as_deref())
-        .unwrap_or("Stremio stream");
+        .unwrap_or("KriKas Player");
     let stream_name = player
         .selected
         .stream
@@ -508,84 +508,103 @@ fn open_player(
     });
 }
 
-/// Open the stream persisted for a library/Continue Watching item, or the one that the server in
-/// use already has in its cache (see `cached_source`). It opens nothing when the person went
-/// somewhere else while the server was asked.
+/// The source that `link` leads to, when it is of `video_id`.
+pub(crate) fn player_from_link(link: &str, video_id: &str) -> Option<PlayerDeepLink> {
+    let url = Url::parse(&format!("stremio:///player/{link}")).ok()?;
+    match parse_stremio(url) {
+        Ok(DeepLink::Player(player)) if player.video_id.as_deref() == Some(video_id) => Some(*player),
+        _ => None,
+    }
+}
+
+/// What Continue Watching opens.
+enum Resumed {
+    /// The source played last with the account, on any device.
+    Last(PlayerDeepLink),
+    /// The one that this computer remembers, or that the server has.
+    Known(StreamsItem),
+    Nothing,
+}
+
+/// Opens a title of Continue Watching where it stopped: with the source played last on any device,
+/// or else with the one that the server in use has in its cache (see `cached_source`), or `saved`,
+/// the one of this computer. Without any of them it does `otherwise`. It opens nothing when the
+/// person went somewhere else while the server was asked.
+fn resume(
+    ui: &MainWindow,
+    runtime: &Arc<Runtime<DesktopEnv, AppModel>>,
+    navigation: &NavigationController,
+    (media_type, meta_id, video_id): (String, String, String),
+    saved: Option<StreamsItem>,
+    otherwise: impl FnOnce(&MainWindow) + Send + 'static,
+) {
+    let ui_weak = ui.as_weak();
+    let runtime = runtime.clone();
+    let navigation = navigation.clone();
+    let revision = navigation.snapshot().revision;
+    let server = runtime
+        .model()
+        .ok()
+        .map(|model| model.ctx.profile.settings.streaming_server_url.clone());
+    tokio::spawn(async move {
+        // The position may have changed on another device a moment ago.
+        let (last, ()) = tokio::join!(
+            crate::last_source::find(&runtime, &video_id),
+            crate::accounts::sync_library(),
+        );
+        let found = if let Some(player) = last.and_then(|link| player_from_link(&link, &video_id)) {
+            Resumed::Last(player)
+        } else {
+            let known = match (server, saved) {
+                (Some(server), Some(saved)) => Some(crate::cached_source::prefer_cached(server, saved).await),
+                (Some(server), None) => {
+                    crate::cached_source::started_elsewhere(server, media_type, meta_id, video_id).await
+                }
+                (None, saved) => saved,
+            };
+            known.map_or(Resumed::Nothing, Resumed::Known)
+        };
+        let opened = slint::invoke_from_event_loop(move || {
+            if navigation.snapshot().revision != revision {
+                return;
+            }
+            let Some(ui) = ui_weak.upgrade() else { return };
+            match found {
+                Resumed::Last(player) => open_player(&ui, &runtime, &navigation, player),
+                Resumed::Known(item) => open_stream_item(&ui, &runtime, &navigation, item),
+                Resumed::Nothing => otherwise(&ui),
+            }
+        });
+        if let Err(error) = opened {
+            tracing::warn!(%error, "the source arrived after the UI stopped");
+        }
+    });
+}
+
+/// Opens a title of which this computer remembers the source.
 pub(crate) fn open_saved_stream(
     ui: &MainWindow,
     runtime: &Arc<Runtime<DesktopEnv, AppModel>>,
     navigation: &NavigationController,
     item: StreamsItem,
 ) {
-    let server = runtime
-        .model()
-        .ok()
-        .map(|model| model.ctx.profile.settings.streaming_server_url.clone());
-    let Some(server) = server else {
-        open_stream_item(ui, runtime, navigation, item);
-        return;
-    };
-    let ui_weak = ui.as_weak();
-    let runtime = runtime.clone();
-    let navigation = navigation.clone();
-    let revision = navigation.snapshot().revision;
-    tokio::spawn(async move {
-        let item = crate::cached_source::prefer_cached(server, item).await;
-        let opened = slint::invoke_from_event_loop(move || {
-            if navigation.snapshot().revision != revision {
-                return;
-            }
-            if let Some(ui) = ui_weak.upgrade() {
-                open_stream_item(&ui, &runtime, &navigation, item);
-            }
-        });
-        if let Err(error) = opened {
-            tracing::warn!(%error, "saved stream arrived after the UI stopped");
-        }
-    });
+    let title = (item.r#type.clone(), item.meta_id.clone(), item.video_id.clone());
+    resume(ui, runtime, navigation, title, Some(item), |_| {});
 }
 
-/// Open the source that the server in use has of a title started on another device, or do
-/// `otherwise`. Nothing happens when the person went somewhere else while the server was asked.
+/// Opens a title started on another device, or does `otherwise`.
 pub(crate) fn open_started_elsewhere(
     ui: &MainWindow,
     runtime: &Arc<Runtime<DesktopEnv, AppModel>>,
     navigation: &NavigationController,
-    (media_type, meta_id, video_id): (String, String, String),
+    title: (String, String, String),
     otherwise: impl FnOnce(&MainWindow) + Send + 'static,
 ) {
-    let server = runtime
-        .model()
-        .ok()
-        .map(|model| model.ctx.profile.settings.streaming_server_url.clone());
-    let Some(server) = server else {
-        otherwise(ui);
-        return;
-    };
-    let ui_weak = ui.as_weak();
-    let runtime = runtime.clone();
-    let navigation = navigation.clone();
-    let revision = navigation.snapshot().revision;
-    tokio::spawn(async move {
-        let item = crate::cached_source::started_elsewhere(server, media_type, meta_id, video_id).await;
-        let opened = slint::invoke_from_event_loop(move || {
-            if navigation.snapshot().revision != revision {
-                return;
-            }
-            let Some(ui) = ui_weak.upgrade() else { return };
-            match item {
-                Some(item) => open_stream_item(&ui, &runtime, &navigation, item),
-                None => otherwise(&ui),
-            }
-        });
-        if let Err(error) = opened {
-            tracing::warn!(%error, "source of the server arrived after the UI stopped");
-        }
-    });
+    resume(ui, runtime, navigation, title, None, otherwise);
 }
 
 /// This is the native equivalent of following `LibraryItemDeepLinks.player`
-/// in the web client, without encoding and reparsing a Stremio URL.
+/// in the web client, without encoding and reparsing a link.
 #[cfg_attr(feature = "profiling", hotpath::measure)]
 fn open_stream_item(
     ui: &MainWindow,

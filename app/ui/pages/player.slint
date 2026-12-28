@@ -1,6 +1,7 @@
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme, IconData } from "../theme.slint";
 import { ButtonSurface, ChevronTextButton, IconAction, MenuButton, PillButton } from "../components/button.slint";
+import { ChannelGuidePanel, GoLiveButton, Live, LiveBadge } from "../live.slint";
 import { Video } from "../components/media_rows.slint";
 import { SeasonSelectField } from "../components/select.slint";
 import { Slider } from "../components/slider.slint";
@@ -793,7 +794,7 @@ export component PlayerPage inherits Rectangle {
 
 
 
-    // Match the web player: buffering is a transparent, pulsing Stremio mark.
+    // Match the web player: buffering is a transparent, pulsing mark.
     // The foreground fill follows torrent/cache progress while the faded mark
     // remains visible behind it. Video is never covered by an opaque scrim.
     if (!has-video-frame) : Rectangle {
@@ -838,7 +839,7 @@ export component PlayerPage inherits Rectangle {
         }
     }
 
-    // Official Stremio player navigation. These items are positioned
+    // Player navigation. These items are positioned
     // explicitly instead of being put in a nested layout so their anchors do
     // not collapse when the video texture changes size.
     if (controls-visible && !pip-active) : Rectangle {
@@ -867,13 +868,23 @@ export component PlayerPage inherits Rectangle {
             spacing: 12px;
             alignment: start;
 
-            Text {
-                text: item-title;
-                color: Theme.text-primary;
-                font-size: 19px;
-                font-weight: 500;
-                vertical-alignment: center;
-                overflow: elide;
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+
+                Text {
+                    text: Live.is-channel && Live.title != "" ? Live.title : item-title;
+                    color: Theme.text-primary;
+                    font-size: 19px;
+                    font-weight: 500;
+                    overflow: elide;
+                }
+                if (Live.is-channel && Live.title != "") : Text {
+                    text: item-title + " • " + Live.hours;
+                    color: Theme.text-secondary;
+                    font-size: 14px;
+                    overflow: elide;
+                }
             }
 
             if (active-shader-preset > 0) : Rectangle {
@@ -912,7 +923,7 @@ export component PlayerPage inherits Rectangle {
 
     // The web player exposes this handle for every ready metadata item, not
     // only for series. For movies it opens the compact metadata-only drawer.
-    if (controls-visible && !pip-active && item-title != "") : PlayerSideDrawerButton {
+    if (controls-visible && !pip-active && item-title != "" && !Live.is-channel) : PlayerSideDrawerButton {
         x: parent.width - 56px;
         y: (parent.height - self.height) / 2;
         drawer-open: root.show-playlist-drawer;
@@ -1142,6 +1153,18 @@ export component PlayerPage inherits Rectangle {
         }
     }
 
+    if (Live.is-channel && Live.guide-open && !pip-active) : Rectangle {
+        z: 180;
+        TouchArea {
+            clicked => { Live.guide-open = false; }
+        }
+        ChannelGuidePanel {
+            x: parent.width - self.width;
+            width: min(420px, parent.width * 0.5);
+            height: parent.height;
+        }
+    }
+
     if (show-skip-button) : Rectangle {
         x: parent.width - self.width - 48px;
         y: parent.height - self.height - (controls-visible ? 230px : 120px);
@@ -1191,12 +1214,19 @@ export component PlayerPage inherits Rectangle {
         background: @linear-gradient(0deg, Theme.scrim.with-alpha(0.35) 0%, Theme.scrim.with-alpha(0.18) 45%, Theme.scrim.with-alpha(0) 100%);
         z: 150;
 
+        if (Live.is-channel && Live.delay == 0) : LiveBadge {
+            x: 32px + (88px - self.width) / 2;
+            y: 57px;
+            at-edge: !root.paused;
+        }
+
         Text {
             x: 32px;
             y: 48px;
             width: 88px;
             height: 40px;
-            text: elapsed-time-str;
+            visible: !Live.is-channel || Live.delay > 0;
+            text: Live.is-channel ? Live.delay-label : elapsed-time-str;
             color: Theme.primary-foreground;
             font-size: 17px;
             horizontal-alignment: center;
@@ -1204,16 +1234,17 @@ export component PlayerPage inherits Rectangle {
         }
 
         Slider {
+            visible: !Live.is-channel || Live.can-seek;
             x: 120px;
             y: 48px;
-            width: max(40px, parent.width - 240px);
+            width: max(40px, parent.width - (Live.is-channel ? 290px : 240px));
             height: 40px;
             unit: 16px;
             minimum: 0;
             maximum: 1;
             step: 0.001;
             value: progress;
-            buffered: buffered-percent / 100;
+            buffered: Live.is-channel ? 0 : buffered-percent / 100;
             track-inset: 10px;
             track-size: 6px;
             thumb-size: 19px;
@@ -1305,7 +1336,14 @@ export component PlayerPage inherits Rectangle {
             }
         }
 
+        if (Live.can-seek && (Live.delay > 0 || root.paused)) : GoLiveButton {
+            x: parent.width - 32px - self.width;
+            y: 52px;
+            clicked => { Live.go-live(); }
+        }
+
         Text {
+            visible: !Live.is-channel;
             x: parent.width - 120px;
             y: 48px;
             width: 88px;
@@ -1321,7 +1359,8 @@ export component PlayerPage inherits Rectangle {
         HorizontalLayout {
             x: 32px;
             y: 88px;
-            width: (is-series ? 200px : 132px) + (root.width > 900px ? 164px : 0px);
+            width: (is-series ? 200px : 132px) + (Live.is-channel ? 0px : 68px)
+                + (root.width > 900px ? 164px : 0px);
             height: 64px;
             spacing: 4px;
             alignment: start;
@@ -1337,6 +1376,18 @@ export component PlayerPage inherits Rectangle {
                     : @image-url("../assets/images/icons/pause.svg");
                 tooltip: paused ? @tr("PLAYER_PLAY" => "Play") + " (Space)" : @tr("PLAYER_PAUSE" => "Pause") + " (Space)";
                 clicked => { toggle-pause(); }
+            }
+
+            if (!Live.is-channel) : PlayerIconButton {
+                icon-source: @image-url("../assets/images/icons/restart.svg");
+                tooltip: @tr("Watch from the beginning");
+                disabled: root.duration-seconds <= 0;
+                clicked => {
+                    root.seek(0);
+                    if (root.paused) {
+                        root.toggle-pause();
+                    }
+                }
             }
 
             if (is-series) : PlayerIconButton {
@@ -1380,7 +1431,7 @@ export component PlayerPage inherits Rectangle {
 
         // Menus and display controls are independently anchored to the right.
         HorizontalLayout {
-            width: is-series ? 608px : 540px;
+            width: is-series || Live.is-channel ? 608px : 540px;
             x: parent.width - self.width - 32px;
             y: 88px;
             height: 64px;
@@ -1480,6 +1531,23 @@ export component PlayerPage inherits Rectangle {
                     show-audio-menu = false;
                     show-playlist-drawer = false;
                     show-options-menu = false;
+                }
+            }
+
+            if (Live.is-channel) : PlayerIconButton {
+                icon-source: @image-url("../assets/images/icons/calendar-thin.svg");
+                tooltip: @tr("Guide");
+                active: Live.guide-open;
+                clicked => {
+                    Live.guide-open = !Live.guide-open;
+                    root.show-playlist-drawer = false;
+                    root.show-stats-menu = false;
+                    root.show-speed-menu = false;
+                    root.show-subtitles-menu = false;
+                    root.show-audio-menu = false;
+                    root.show-upscaler-menu = false;
+                    root.show-cast-menu = false;
+                    root.close-options-hierarchy();
                 }
             }
 

@@ -289,7 +289,7 @@ pub fn setup_ui_callbacks(
                     .upgrade()
                     .map(|ui| ui.get_player_title().to_string())
                     .filter(|title| !title.is_empty())
-                    .unwrap_or_else(|| "Stremio download".to_owned());
+                    .unwrap_or_else(|| crate::i18n::tr("Downloaded video"));
                 enqueue_player_source(
                     manager.clone(),
                     weak.clone(),
@@ -312,7 +312,7 @@ pub fn setup_ui_callbacks(
                     .upgrade()
                     .map(|ui| ui.get_player_title().to_string())
                     .filter(|title| !title.is_empty())
-                    .unwrap_or_else(|| "Stremio subtitles".to_owned());
+                    .unwrap_or_else(|| crate::i18n::tr("Downloaded subtitles"));
                 enqueue_player_source(
                     manager.clone(),
                     weak.clone(),
@@ -408,22 +408,19 @@ pub async fn project_active_profile(ui_weak: slint::Weak<crate::MainWindow>) {
                         .unwrap_or_default()
                         .clamp(0.0, 1.0);
                     let status = match job.state {
-                        DownloadState::Queued => "Queued".to_owned(),
-                        DownloadState::Resolving => "Resolving source…".to_owned(),
+                        DownloadState::Queued => crate::i18n::tr("Queued"),
+                        DownloadState::Resolving => crate::i18n::tr("Resolving source…"),
                         DownloadState::Downloading => format!(
                             "{} / {}",
                             format_bytes(job.bytes_downloaded),
                             job.bytes_total
                                 .map(format_bytes)
-                                .unwrap_or_else(|| "Unknown".to_owned())
+                                .unwrap_or_else(|| crate::i18n::tr("Unknown"))
                         ),
-                        DownloadState::Paused => "Paused".to_owned(),
-                        DownloadState::Completed => "Completed".to_owned(),
-                        DownloadState::Failed => format!(
-                            "Failed: {}",
-                            job.error_code.as_deref().unwrap_or("unknown error")
-                        ),
-                        DownloadState::Cancelled => "Cancelled".to_owned(),
+                        DownloadState::Paused => crate::i18n::tr("Paused"),
+                        DownloadState::Completed => crate::i18n::tr("Completed"),
+                        DownloadState::Failed => crate::tr_format!("Failed: %s", job.error_code.as_deref().unwrap_or("unknown error")),
+                        DownloadState::Cancelled => crate::i18n::tr("Cancelled"),
                     };
                     crate::DownloadItem {
                         id: job.id.into(),

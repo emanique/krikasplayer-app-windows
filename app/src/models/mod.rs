@@ -278,6 +278,7 @@ pub(crate) fn fingerprint_catalog_projection(
     fingerprint: &mut Fingerprint,
     catalogs: &CatalogsWithExtra,
 ) {
+    fingerprint.str(&crate::i18n::language());
     fingerprint.usize(catalogs.catalogs.len());
     for catalog in &catalogs.catalogs {
         fingerprint.usize(catalog.len());
@@ -329,7 +330,10 @@ pub(crate) fn project_catalog_section(
         None | Some(Loadable::Loading) => (true, String::new(), false),
         Some(Loadable::Ready(_)) => (false, String::new(), true),
         Some(Loadable::Err(ResourceError::EmptyContent)) => return None,
-        Some(Loadable::Err(error)) => (false, error.to_string(), false),
+        Some(Loadable::Err(error)) => {
+            tracing::warn!(%error, catalog = catalog_name, "a catalogue did not load");
+            (false, crate::i18n::tr("This add-on is not answering."), false)
+        }
     };
 
     let mut cards = Vec::with_capacity(CATALOG_PREVIEW_SIZE);
@@ -344,10 +348,8 @@ pub(crate) fn project_catalog_section(
         }
     }
 
-    let mut media_type = request.path.r#type.clone();
-    if let Some(first) = media_type.get_mut(0..1) {
-        first.make_ascii_uppercase();
-    }
+    let media_type = crate::i18n::type_name(&request.path.r#type);
+    let catalog_name = crate::i18n::tr(catalog_name);
 
     let poster_shape = catalog
         .iter()
@@ -427,6 +429,7 @@ pub(crate) fn library_details_video_id<'a>(
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct MediaGridMetrics {
     pub columns: usize,
+    pub columns_with_panel: usize,
 }
 
 /// Keep Rust-side row virtualization aligned with the responsive Slint media grid.
@@ -455,18 +458,12 @@ pub(crate) fn media_grid_metrics(ui: &MainWindow) -> MediaGridMetrics {
     // The side menu, as wide-menu and menu-width in app.slint.
     let menu = if logical_width > 80.0 * unit { 14.0 } else { 6.5 };
     let page_width = (logical_width - menu * unit).max(1.0);
-    let columns: usize = if page_width > 2100.0 {
-        9
-    } else if page_width > 1500.0 {
-        8
-    } else if page_width > 1200.0 {
-        7
-    } else if page_width > 900.0 {
-        6
-    } else {
-        4
-    };
-    MediaGridMetrics { columns }
+    // As many cards of the size of the ones in the board, 9.6 units, as there is room for.
+    let page_units = page_width / unit;
+    let fitting = |units: f32| (((units - 2.5) / 10.1) as usize).max(4);
+    // The panel with the details, as preview-panel-width in discover.slint.
+    let panel = (page_units - 52.0).clamp(20.0, 29.0);
+    MediaGridMetrics { columns: fitting(page_units), columns_with_panel: fitting(page_units - panel) }
 }
 
 // Helper to chunk an owned vector into rows of specified size without cloning
