@@ -38,7 +38,7 @@ if errorlevel 1 exit /b %errorlevel%
 
 set "INSTALLER=%CD%\artifacts\KriKasPlayerSetup-v%APP_VERSION%-x64.exe"
 set "UPDATER_PACKAGE_DIR=%CD%\artifacts\updater-package"
-set "UPDATER_ARCHIVE=%CD%\artifacts\stremio-native-v%APP_VERSION%-x86_64-pc-windows-msvc.zip"
+set "UPDATER_ARCHIVE=%CD%\artifacts\KriKasPlayer-v%APP_VERSION%-x86_64-pc-windows-msvc.zip"
 
 if not exist "%INSTALLER%" (
   echo Expected installer was not created: %INSTALLER%
@@ -46,15 +46,15 @@ if not exist "%INSTALLER%" (
 )
 
 if not exist "%UPDATER_PACKAGE_DIR%" mkdir "%UPDATER_PACKAGE_DIR%"
-if exist "%UPDATER_PACKAGE_DIR%\stremio-installer.exe" del /q "%UPDATER_PACKAGE_DIR%\stremio-installer.exe"
-copy /y "%INSTALLER%" "%UPDATER_PACKAGE_DIR%\stremio-installer.exe" >nul
+if exist "%UPDATER_PACKAGE_DIR%\KriKasPlayerSetup.exe" del /q "%UPDATER_PACKAGE_DIR%\KriKasPlayerSetup.exe"
+copy /y "%INSTALLER%" "%UPDATER_PACKAGE_DIR%\KriKasPlayerSetup.exe" >nul
 if errorlevel 1 exit /b %errorlevel%
 
 if exist "%UPDATER_ARCHIVE%" del /q "%UPDATER_ARCHIVE%"
-tar -a -c -f "%UPDATER_ARCHIVE%" -C "%UPDATER_PACKAGE_DIR%" stremio-installer.exe
+tar -a -c -f "%UPDATER_ARCHIVE%" -C "%UPDATER_PACKAGE_DIR%" KriKasPlayerSetup.exe
 if errorlevel 1 exit /b %errorlevel%
 
-del /q "%UPDATER_PACKAGE_DIR%\stremio-installer.exe"
+del /q "%UPDATER_PACKAGE_DIR%\KriKasPlayerSetup.exe"
 rmdir "%UPDATER_PACKAGE_DIR%"
 
 echo Installer and updater archive created in %CD%\artifacts.

@@ -438,7 +438,7 @@ async fn finish_startup(
         paths::get()
             .root()
             .join("backups")
-            .join(format!("stremio-native-{timestamp}.zip"))
+            .join(format!("krikasplayer-{timestamp}.zip"))
             .to_string_lossy()
             .into_owned()
             .into(),

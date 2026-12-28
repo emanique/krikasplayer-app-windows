@@ -19,10 +19,11 @@ use crate::{MainWindow, tray};
 
 const REPOSITORY_OWNER: &str = "emanique";
 const REPOSITORY_NAME: &str = "krikasplayer-app-windows";
+/// How the archive of a release starts, as `setup/create_setup.cmd` names it.
+#[cfg(any(target_os = "windows", test))]
+const WINDOWS_ASSET_IDENTIFIER: &str = "KriKasPlayer-v";
 #[cfg(target_os = "windows")]
-const WINDOWS_ASSET_IDENTIFIER: &str = "stremio-native";
-#[cfg(target_os = "windows")]
-const WINDOWS_INSTALLER_NAME: &str = "stremio-installer";
+const WINDOWS_INSTALLER_NAME: &str = "KriKasPlayerSetup";
 
 #[derive(Clone)]
 struct AvailableUpdate {
@@ -402,7 +403,7 @@ fn stage_installer(version: &str) -> Result<PathBuf> {
     let update_dir = crate::paths::get().updates().join(display_version(version));
     std::fs::create_dir_all(&update_dir)
         .with_context(|| format!("failed to create {}", update_dir.display()))?;
-    let installer = update_dir.join("stremio-installer.exe");
+    let installer = update_dir.join("KriKasPlayerSetup.exe");
     if installer.exists() {
         std::fs::remove_file(&installer)
             .with_context(|| format!("failed to remove stale {}", installer.display()))?;
@@ -417,7 +418,7 @@ fn stage_installer(version: &str) -> Result<PathBuf> {
         .target_version_tag(&release_tag)
         .current_version(env!("CARGO_PKG_VERSION"))
         .bin_name(WINDOWS_INSTALLER_NAME)
-        .bin_path_in_archive("stremio-installer.exe")
+        .bin_path_in_archive("KriKasPlayerSetup.exe")
         .bin_install_path(&installer)
         .show_download_progress(false)
         .show_output(false)
@@ -618,6 +619,27 @@ mod tests {
         assert_eq!(REPOSITORY_NAME, "krikasplayer-app-windows");
     }
 
+    #[test]
+    fn the_archive_of_a_release_is_told_from_its_installer() {
+        let asset = |name: &str| self_update::update::ReleaseAsset {
+            name: name.to_owned(),
+            ..Default::default()
+        };
+        let archive = "KriKasPlayer-v1.3.0-x86_64-pc-windows-msvc.zip";
+        let release = Release {
+            assets: vec![
+                asset("KriKasPlayerSetup-v1.3.0-x64.exe"),
+                asset("SHA256SUMS.txt"),
+                asset(archive),
+            ],
+            ..Release::default()
+        };
+        let found = release
+            .asset_for("x86_64-pc-windows-msvc", Some(WINDOWS_ASSET_IDENTIFIER))
+            .unwrap();
+        assert_eq!(found.name, archive);
+    }
+
     /// Needs the network and a published release: run it after publishing a version, with
     /// `cargo test published_release -- --ignored`. Nothing is installed.
     #[cfg(target_os = "windows")]
@@ -654,12 +676,12 @@ mod tests {
     fn installer_handoff_preserves_the_staged_path() {
         let (request, launcher) = installer_handoff();
         request
-            .queue(PathBuf::from("stremio-installer.exe"))
+            .queue(PathBuf::from("KriKasPlayerSetup.exe"))
             .unwrap();
 
         assert_eq!(
             launcher.take_pending(),
-            Some(PathBuf::from("stremio-installer.exe"))
+            Some(PathBuf::from("KriKasPlayerSetup.exe"))
         );
     }
 }
