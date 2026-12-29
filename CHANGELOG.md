@@ -2,6 +2,11 @@
 
 This file records notable changes to KriKas Player relative to the initial source snapshot.
 
+## 1.3.1 - 2026-12-29
+
+- Discover: the filters of a catalog show their names again, each one with a list of its values, as in the web player.
+- Discover: with the filters button, the panel with the details of a title is no longer cut in a small window.
+
 ## 1.3.0 - 2026-12-28
 
 The app now has the same accounts, player and texts as the web player and the Android apps.

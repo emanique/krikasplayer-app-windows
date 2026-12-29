@@ -2,7 +2,7 @@ import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { MediaCardItem } from "../components/media_card.slint";
 import { MediaCardGridRow, MediaGridPlaceholder } from "../components/media_carousel.slint";
-import { ButtonSurface, IconAction, PillButton } from "../components/button.slint";
+import { IconAction, PillButton } from "../components/button.slint";
 import { EmptyState } from "../components/feedback.slint";
 import { MetaStringLinks } from "../components/meta_preview.slint";
 import { SelectField } from "../components/select.slint";
@@ -12,12 +12,12 @@ export struct DiscoverRow {
     cols: [MediaCardItem],
 }
 
-export struct DiscoverFilterOption {
-    extra-name: string,
-    extra-label: string,
-    value: string,
+export struct DiscoverFilter {
+    name: string,
     label: string,
-    selected: bool,
+    // Empty when nothing is chosen.
+    value: string,
+    options: [string],
 }
 
 export component DiscoverPage inherits Rectangle {
@@ -27,12 +27,12 @@ export component DiscoverPage inherits Rectangle {
     in property <bool> has-next-page: false;
 
     in property <[string]> available-types: [];
-    in property <string> active-type: "";
+    in-out property <string> active-type: "";
     in property <[string]> available-catalogs: [];
-    in property <string> active-catalog: "";
+    in-out property <string> active-catalog: "";
     in property <[string]> available-genres: [];
-    in property <string> active-genre: "";
-    in property <[DiscoverFilterOption]> available-extra-options: [];
+    in-out property <string> active-genre: "";
+    in property <[DiscoverFilter]> extra-filters: [];
     in property <bool> selected-addon-installed: true;
     in property <string> selected-addon-name: "";
 
@@ -101,8 +101,13 @@ export component DiscoverPage inherits Rectangle {
     in-out property <bool> catalog-open: false;
     in-out property <bool> genre-open: false;
     in-out property <bool> all-filters-open: false;
-    // The filters need 52 units, so in a small window the panel is narrower.
-    property <length> preview-panel-width: clamp(root.width - 52 * root.unit, 20 * root.unit, 29 * root.unit);
+    // In a small window the panel is narrower, and with the filters button the fields are too.
+    property <bool> has-filters-button: root.extra-filters.length > 0;
+    property <length> field-width: root.has-filters-button
+        ? clamp((root.width - (root.preview-visible ? 38.5 : 18.5) * root.unit) / 3, 11 * root.unit, 15 * root.unit)
+        : 15 * root.unit;
+    property <length> fields-width: 3 * root.field-width + (root.has-filters-button ? 18.5 : 7) * root.unit;
+    property <length> preview-panel-width: clamp(root.width - root.fields-width, 20 * root.unit, 29 * root.unit);
     property <length> grid-width: catalog.width - 3 * root.unit;
     property <length> card-width: root.column-count > 0
         ? (root.grid-width - (root.column-count - 1) * 0.5 * root.unit) / root.column-count
@@ -128,8 +133,8 @@ export component DiscoverPage inherits Rectangle {
 
                     SelectField {
                         unit: root.unit;
-                        field-width: 15 * root.unit;
-                        value: root.active-type;
+                        field-width: root.field-width;
+                        value <=> root.active-type;
                         placeholder: @tr("Type");
                         options: root.available-types;
                         open: root.type-open;
@@ -146,8 +151,8 @@ export component DiscoverPage inherits Rectangle {
 
                     SelectField {
                         unit: root.unit;
-                        field-width: 15 * root.unit;
-                        value: root.active-catalog;
+                        field-width: root.field-width;
+                        value <=> root.active-catalog;
                         placeholder: @tr("Catalog");
                         options: root.available-catalogs;
                         open: root.catalog-open;
@@ -164,8 +169,8 @@ export component DiscoverPage inherits Rectangle {
 
                     SelectField {
                         unit: root.unit;
-                        field-width: 15 * root.unit;
-                        value: root.active-genre;
+                        field-width: root.field-width;
+                        value <=> root.active-genre;
                         placeholder: @tr("Genre");
                         options: root.available-genres;
                         open: root.genre-open;
@@ -180,11 +185,11 @@ export component DiscoverPage inherits Rectangle {
                         }
                     }
 
-                    if (root.available-extra-options.length > 0) : PillButton {
+                    if (root.has-filters-button) : PillButton {
                         width: 10 * root.unit;
                         height: 3.25 * root.unit;
                         unit: root.unit;
-                        label: @tr("All filters");
+                        label: @tr("Filters");
                         show-icon: true;
                         use-svg-icon: true;
                         icon-source: @image-url("../assets/images/icons/filters.svg");
@@ -491,57 +496,36 @@ export component DiscoverPage inherits Rectangle {
     ModalDialog {
         open: root.all-filters-open;
         unit: root.unit;
-        title: @tr("All filters");
-        dialog-width: 42 * root.unit;
-        dialog-height: 38 * root.unit;
+        title: @tr("CATALOG_FILTERS" => "Catalog filters");
+        dialog-width: 24 * root.unit;
+        dialog-height: (6.5 + 5.25 * root.extra-filters.length) * root.unit;
         close-requested => { root.all-filters-open = false; }
 
-        ScrollView {
-            width: parent.width;
-            height: parent.height;
-            viewport-width: parent.width;
-            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
-            VerticalLayout {
-                width: parent.width;
-                spacing: 0.5 * root.unit;
-                for option in root.available-extra-options : ButtonSurface {
-                    height: 3.25 * root.unit;
-                    border-radius: Theme.border-radius;
-                    background: option.selected
-                        ? Theme.accent-gradient
-                        : (self.has-hover ? Theme.overlay-hover : Theme.overlay-color);
-                    accessible-name: option.extra-label + ": " + option.label;
-                    clicked => {
-                        root.extra-changed(option.extra-name, option.value);
+        // The dialog scrolls, and a conditional child or one as tall as its parent would have no
+        // height there. The fields are built again each time it opens, to show what is chosen now.
+        VerticalLayout {
+            width: 20 * root.unit;
+            height: 5.25 * root.extra-filters.length * root.unit;
+            alignment: start;
+            for filter in (root.all-filters-open ? root.extra-filters : []) : VerticalLayout {
+                height: 5.25 * root.unit;
+                alignment: start;
+                spacing: 0.4 * root.unit;
+                Text {
+                    text: filter.label;
+                    color: Theme.text-secondary;
+                    font-size: 0.9 * root.unit;
+                    overflow: elide;
+                }
+                filter-field := SelectField {
+                    unit: root.unit;
+                    field-width: 20 * root.unit;
+                    value: filter.value;
+                    placeholder: filter.label;
+                    options: filter.options;
+                    selected(value) => {
+                        root.extra-changed(filter.name, value);
                         root.all-filters-open = false;
-                    }
-                    HorizontalLayout {
-                        padding-left: root.unit;
-                        padding-right: root.unit;
-                        spacing: root.unit;
-                        Text {
-                            width: 10 * root.unit;
-                            text: option.extra-label;
-                            color: option.selected ? Theme.on-accent : Theme.text-secondary;
-                            font-size: 0.9 * root.unit;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: option.label;
-                            color: option.selected ? Theme.on-accent : Theme.primary-foreground;
-                            font-size: root.unit;
-                            font-weight: option.selected ? 700 : 500;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        if (option.selected) : Image {
-                            width: 1.25 * root.unit;
-                            source: @image-url("../assets/images/icons/checkmark.svg");
-                            colorize: Theme.on-accent;
-                            image-fit: contain;
-                        }
                     }
                 }
             }

@@ -29,7 +29,7 @@ import { Access, AccessDialogs } from "access.slint";
 import { Live, LiveProgramme } from "live.slint";
 import { Words } from "words.slint";
 import { BoardPage, BoardSection } from "pages/board.slint";
-import { DiscoverPage, DiscoverRow, DiscoverFilterOption } from "pages/discover.slint";
+import { DiscoverPage, DiscoverRow, DiscoverFilter } from "pages/discover.slint";
 import { LibraryPage, LibraryRow } from "pages/library.slint";
 import { AddonsPage, AddonItem } from "pages/addons.slint";
 import { DetailsPage, StreamLink, EpisodeItem } from "pages/details.slint";
@@ -469,7 +469,7 @@ export component MainWindow inherits Window {
     in-out property <string> discover-active-catalog: "";
     in property <[string]> discover-genres: [];
     in-out property <string> discover-active-genre: "";
-    in-out property <[DiscoverFilterOption]> discover-extra-options: [];
+    in-out property <[DiscoverFilter]> discover-extra-filters: [];
     in-out property <bool> discover-selected-addon-installed: true;
     in-out property <string> discover-selected-addon-name: "";
     in-out property <length> discover-scroll-y: 0px;
@@ -1784,12 +1784,12 @@ export component MainWindow inherits Window {
                             : loading;
 
                         available-types: discover-types;
-                        active-type: discover-active-type;
+                        active-type <=> discover-active-type;
                         available-catalogs: discover-catalogs;
-                        active-catalog: discover-active-catalog;
+                        active-catalog <=> discover-active-catalog;
                         available-genres: discover-genres;
-                        active-genre: discover-active-genre;
-                        available-extra-options: discover-extra-options;
+                        active-genre <=> discover-active-genre;
+                        extra-filters: discover-extra-filters;
                         selected-addon-installed: discover-selected-addon-installed;
                         selected-addon-name: discover-selected-addon-name;
 

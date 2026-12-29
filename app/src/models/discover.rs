@@ -5,13 +5,13 @@ use crate::models::{
     sync_fingerprint_changed,
 };
 use crate::{AppModel, AppModelField, MainWindow, NavigationController, NavigationIntent};
-use crate::{DiscoverFilterOption, DiscoverRow};
+use crate::{DiscoverFilter, DiscoverRow};
 use core_env::DesktopEnv;
 use slint::ComponentHandle;
 use std::sync::{Arc, Mutex, OnceLock};
 use stremio_core::{
     models::{
-        catalog_with_filters::{CatalogWithFilters, Selected as CatalogSelected},
+        catalog_with_filters::{CatalogWithFilters, SelectableExtra, Selected as CatalogSelected},
         common::Loadable,
     },
     runtime::{
@@ -192,7 +192,7 @@ pub fn setup(
                     .find(|extra| extra.name == name.as_str())
                     .and_then(|extra| {
                         extra.options.iter().find(|option| {
-                            option.value.as_deref().unwrap_or_default() == value.as_str()
+                            option.value.as_deref().unwrap_or(NO_FILTER) == value.as_str()
                         })
                     })
                     .map(|option| option.request.clone())
@@ -623,26 +623,9 @@ pub fn sync(
     ui.set_discover_genres(slint::ModelRc::new(genres_model));
     ui.set_discover_active_genre(active_genre.into());
 
-    let extra_options = discover
-        .selectable
-        .extra
-        .iter()
-        .filter(|extra| extra.name != "search" && extra.name != "genre")
-        .flat_map(|extra| {
-            let label = prettify_extra_name(&extra.name);
-            extra
-                .options
-                .iter()
-                .map(move |option| DiscoverFilterOption {
-                    extra_name: extra.name.as_str().into(),
-                    extra_label: label.as_str().into(),
-                    value: option.value.as_deref().unwrap_or_default().into(),
-                    label: option.value.as_deref().unwrap_or("All").into(),
-                    selected: option.selected,
-                })
-        })
-        .collect::<Vec<_>>();
-    ui.set_discover_extra_options(slint::ModelRc::new(slint::VecModel::from(extra_options)));
+    ui.set_discover_extra_filters(slint::ModelRc::new(slint::VecModel::from(extra_filters(
+        &discover.selectable.extra,
+    ))));
     ui.set_discover_selected_addon_installed(selected_addon_installed);
     ui.set_discover_selected_addon_name(selected_addon_name.into());
 
@@ -686,6 +669,36 @@ pub fn sync(
             load_meta_details_for_video(runtime, media_id, Some(media_type), video_id);
         }
     }
+}
+
+/// The choice that takes a filter out, in the words of the web player.
+const NO_FILTER: &str = "None";
+
+/// The filters of a catalog that have no field of their own beside the type, the catalog and the genre.
+fn extra_filters(extra: &[SelectableExtra]) -> Vec<DiscoverFilter> {
+    extra
+        .iter()
+        .filter(|extra| extra.name != "search" && extra.name != "genre")
+        .map(|extra| {
+            let options = extra
+                .options
+                .iter()
+                .map(|option| option.value.as_deref().unwrap_or(NO_FILTER).into())
+                .collect::<Vec<slint::SharedString>>();
+            let value = extra
+                .options
+                .iter()
+                .find(|option| option.selected)
+                .and_then(|option| option.value.as_deref())
+                .unwrap_or_default();
+            DiscoverFilter {
+                name: extra.name.as_str().into(),
+                label: crate::i18n::tr(&prettify_extra_name(&extra.name)).into(),
+                value: value.into(),
+                options: slint::ModelRc::new(slint::VecModel::from(options)),
+            }
+        })
+        .collect()
 }
 
 fn prettify_extra_name(name: &str) -> String {

@@ -1506,5 +1506,6 @@
   "INVALID_PASSWORD|Please enter a valid password": "Escreva uma palavra-passe válida",
   "SETTINGS_FULLSCREEN_EXIT|Escape key exit full screen": "Sair do ecrã inteiro com a tecla ESC",
   "MOBILE_EMPTY_LIBRARY|Your library is empty": "A sua biblioteca está vazia",
-  "SEARCH_ANYTHING|You Can Search Anything...": "Pode pesquisar qualquer coisa..."
+  "SEARCH_ANYTHING|You Can Search Anything...": "Pode pesquisar qualquer coisa...",
+  "Filters": "Filtros"
 }
