@@ -22,7 +22,7 @@ if not exist "%ISCC_EXE%" (
 
 echo Building KriKas Player %APP_VERSION%...
 if not defined SKIP_BUILD (
-  cargo build --release --package stremio-native
+  cargo build --release --package krikas-player
   if errorlevel 1 exit /b %errorlevel%
 ) else (
   echo Reusing the completed Cargo release build.
@@ -33,7 +33,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\stage_windows_msvc_r
 if errorlevel 1 exit /b %errorlevel%
 
 echo Creating the installer...
-"%ISCC_EXE%" "/DAppVersion=%APP_VERSION%" "/DBuildRoot=%CD%\target\release" "/DArtifactsDir=%CD%\artifacts" setup\StremioNative.iss
+"%ISCC_EXE%" "/DAppVersion=%APP_VERSION%" "/DBuildRoot=%CD%\target\release" "/DArtifactsDir=%CD%\artifacts" setup\KriKasPlayer.iss
 if errorlevel 1 exit /b %errorlevel%
 
 set "INSTALLER=%CD%\artifacts\KriKasPlayerSetup-v%APP_VERSION%-x64.exe"

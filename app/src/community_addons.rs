@@ -168,7 +168,7 @@ impl CommunityAddonClient {
         }
         let client = core_env::servers::client_builder()
             .timeout(Duration::from_secs(8))
-            .user_agent("Stremio-Native/1")
+            .user_agent("KriKas-Player/1")
             .build()
             .map_err(|_| CommunityAddonError::Unavailable)?;
         Ok(Self {

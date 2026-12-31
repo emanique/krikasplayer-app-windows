@@ -5,6 +5,7 @@ This file records notable changes to KriKas Player relative to the initial sourc
 ## 1.3.1 - 2026-12-29
 
 - Discover: the filters of a catalog show their names again, each one with a list of its values, as in the web player.
+- The program file is now `KriKasPlayer.exe`. The installer takes the old one out and changes the shortcuts, also the one pinned to the taskbar.
 - Discover: with the filters button, the panel with the details of a title is no longer cut in a small window.
 
 ## 1.3.0 - 2026-12-28

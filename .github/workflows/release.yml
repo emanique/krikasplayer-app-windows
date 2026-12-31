@@ -72,7 +72,7 @@ jobs:
         shell: cmd
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
-          cargo build --locked --release --package stremio-native
+          cargo build --locked --release --package krikas-player
         env:
           VCPKG_ROOT: C:\v
           VCPKG_INSTALLED_DIR: ${{ github.workspace }}\vcpkg_installed

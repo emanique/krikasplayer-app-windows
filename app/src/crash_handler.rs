@@ -118,7 +118,7 @@ pub(crate) fn init_crash_handler(log_dir: &Path) -> Result<CrashReporter> {
             Ok(()) => ::crash_handler::CrashEventResult::Handled(true),
             Err(_) => {
                 ::crash_handler::write_stderr(
-                    "stremio-native: crash monitor could not capture a minidump\n",
+                    "KriKas Player: crash monitor could not capture a minidump\n",
                 );
                 ::crash_handler::CrashEventResult::Handled(false)
             }
@@ -356,7 +356,7 @@ fn run_reporter(args: &ReporterArgs) -> Result<()> {
 fn make_dump_path(crash_dir: &Path, crashed_pid: u32) -> PathBuf {
     let timestamp = Utc::now().format("%Y%m%dT%H%M%S%.3fZ");
     crash_dir.join(format!(
-        "stremio-native-{timestamp}-{crashed_pid}-{}.dmp",
+        "krikas-player-{timestamp}-{crashed_pid}-{}.dmp",
         Uuid::new_v4().simple()
     ))
 }

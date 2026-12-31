@@ -218,7 +218,7 @@ fn generate_po_files(translations_src_dir: &Path, output_dir: &Path) -> std::io:
         let lc_messages_dir = output_dir.join(locale).join("LC_MESSAGES");
         std::fs::create_dir_all(&lc_messages_dir)?;
         write_if_changed(
-            &lc_messages_dir.join("stremio-native.po"),
+            &lc_messages_dir.join("krikas-player.po"),
             po_content.as_bytes(),
         )?;
     }
@@ -236,7 +236,7 @@ fn embed_windows_resources() -> Result<(), Box<dyn std::error::Error>> {
     resources.set_icon_with_id("assets/app.ico", "MAINICON");
     resources.set("FileDescription", "KriKas Player");
     resources.set("ProductName", "KriKas Player");
-    resources.set("OriginalFilename", "stremio-native.exe");
+    resources.set("OriginalFilename", "KriKasPlayer.exe");
     resources.compile()?;
     Ok(())
 }

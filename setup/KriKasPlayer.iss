@@ -11,14 +11,15 @@
 #endif
 
 #define AppName "KriKas Player"
-#define AppExeName "stremio-native.exe"
+#define AppExeName "KriKasPlayer.exe"
+#define OldExeName "stremio-native.exe"
 
 [Setup]
 AppId={{9B7477C6-8E3D-4EA7-A128-EB249D052C6C}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=KriKas
-DefaultDirName={localappdata}\Programs\stremio-native
+DefaultDirName={localappdata}\Programs\KriKas Player
 DefaultGroupName=KriKas Player
 UsePreviousGroup=no
 DisableProgramGroupPage=yes
@@ -44,8 +45,12 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 Name: "startup"; Description: "Start KriKas Player when I sign in"; GroupDescription: "Startup:"; Flags: unchecked
 Name: "magnet"; Description: "Open magnet links with KriKas Player"; GroupDescription: "Link handling:"; Flags: unchecked
 
+; The program had another file name until 1.3.0. An installation of then stays in its folder.
+[InstallDelete]
+Type: files; Name: "{app}\{#OldExeName}"
+
 [Files]
-Source: "{#BuildRoot}\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildRoot}\krikas-player.exe"; DestDir: "{app}"; DestName: "{#AppExeName}"; Flags: ignoreversion
 Source: "{#BuildRoot}\libmpv-2.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildRoot}\msvc-runtime\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildRoot}\licenses\mpv\LICENSE.GPL"; DestDir: "{app}\licenses\mpv"; Flags: ignoreversion
@@ -72,8 +77,41 @@ Root: HKCU; Subkey: "Software\Classes\magnet\shell\open\command"; ValueType: str
 Filename: "{app}\{#AppExeName}"; Description: "Launch KriKas Player"; WorkingDir: "{app}"; Flags: nowait postinstall
 
 ; The shortcuts were called "Stremio" (the name the official app uses) and then "Stremio
-; Native". Rename only the ones that open this app; the official app's are left alone.
+; Native", and the program had another file name. Change only the ones that open this app; the
+; official app's are left alone.
 [Code]
+function OpensThisApp(const Target: String): Boolean;
+begin
+  Result := (CompareText(Target, ExpandConstant('{app}\{#AppExeName}')) = 0)
+    or (CompareText(Target, ExpandConstant('{app}\{#OldExeName}')) = 0);
+end;
+
+// Shortcuts that open the old file name, such as the ones pinned to the taskbar.
+procedure RetargetShortcuts(const Folder: String);
+var
+  Shell, Link: Variant;
+  Found: TFindRec;
+begin
+  if not FindFirst(Folder + '\*.lnk', Found) then Exit;
+  try
+    repeat
+      try
+        Shell := CreateOleObject('WScript.Shell');
+        Link := Shell.CreateShortcut(Folder + '\' + Found.Name);
+        if CompareText(Link.TargetPath, ExpandConstant('{app}\{#OldExeName}')) = 0 then
+        begin
+          Link.TargetPath := ExpandConstant('{app}\{#AppExeName}');
+          Link.Save;
+        end;
+      except
+        Log('Shortcut not changed: ' + Found.Name);
+      end;
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
 procedure RenameOldShortcut(const Folder, OldName, NewFolder: String);
 var
   Shell, Link: Variant;
@@ -85,7 +123,7 @@ begin
   try
     Shell := CreateOleObject('WScript.Shell');
     Link := Shell.CreateShortcut(OldPath);
-    if CompareText(Link.TargetPath, ExpandConstant('{app}\{#AppExeName}')) <> 0 then Exit;
+    if not OpensThisApp(Link.TargetPath) then Exit;
     if FileExists(NewPath) then
       DeleteFile(OldPath)
     else
@@ -104,10 +142,18 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Pinned: String;
 begin
   if CurStep = ssPostInstall then
   begin
     RenameOldShortcuts('Stremio');
     RenameOldShortcuts('Stremio Native');
+    Pinned := ExpandConstant('{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned');
+    RetargetShortcuts(ExpandConstant('{autodesktop}'));
+    RetargetShortcuts(ExpandConstant('{userstartup}'));
+    RetargetShortcuts(ExpandConstant('{group}'));
+    RetargetShortcuts(Pinned + '\TaskBar');
+    RetargetShortcuts(Pinned + '\StartMenu');
   end;
 end;
