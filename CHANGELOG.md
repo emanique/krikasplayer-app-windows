@@ -7,6 +7,8 @@ This file records notable changes to KriKas Player relative to the initial sourc
 - New version: the button of the orange band shows its text again, in the middle of the band.
 - Continue watching: long titles are no longer cut, and the cross on the cards is gone. Removing is in the menu of the three dots.
 - The installer is in Portuguese, with English to choose.
+- Built-in server: the films that it already has are a source of their own, MyPlaylist, as with a central server.
+- The folders of the app are now called `KriKas Player`. An update moves the program and the data of before, with the account, the settings and the downloads.
 
 ## 1.3.2 - 2027-01-01
 

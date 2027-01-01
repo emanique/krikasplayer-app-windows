@@ -265,7 +265,8 @@ pub fn update_profile<E: Env + 'static>(
                 .addons
                 .iter()
                 .position(|addon| addon.transport_url == *transport_url);
-            if is_this_device(transport_url)
+            let is_of_this_device = is_this_device(transport_url);
+            if (is_of_this_device && !is_this_device(&profile.settings.streaming_server_url))
                 || place.is_some_and(|place| profile.addons[place].manifest == *manifest)
                 || profile.addons_locked
             {
@@ -286,7 +287,8 @@ pub fn update_profile<E: Env + 'static>(
                 profile.addons.push(addon);
             }
             let push_to_api_effects = match profile.auth_key() {
-                Some(auth_key) => {
+                // Only this device reaches it, so the account does not get it.
+                Some(auth_key) if !is_of_this_device => {
                     let server_addons = profile
                         .addons
                         .iter()
@@ -375,7 +377,17 @@ pub fn update_profile<E: Env + 'static>(
         )) if profile.auth_key() == Some(auth_key) => {
             let profile_effects = match result {
                 Ok(addons) => {
-                    let addons = &usable_addons(&profile.settings, addons);
+                    let mut addons = usable_addons(&profile.settings, addons);
+                    // The account does not have the ones of the server of this device.
+                    for addon in usable_addons(&profile.settings, &profile.addons) {
+                        if is_server_addon(&addon)
+                            && is_this_device(&addon.transport_url)
+                            && !addons.iter().any(|a| a.manifest.id == addon.manifest.id)
+                        {
+                            addons.push(addon);
+                        }
+                    }
+                    let addons = &addons;
                     let prev_transport_urls = profile
                         .addons
                         .iter()
@@ -485,12 +497,15 @@ fn is_server_addon(addon: &Descriptor) -> bool {
 }
 
 /// The account's add-ons as this device uses them: the ones of the central server are left out
-/// while the server of this same device is the selected one. They stay in the account.
+/// while the server of this same device is the selected one, and the other way round. Those of
+/// the central server stay in the account.
 fn usable_addons(settings: &Settings, addons: &[Descriptor]) -> Vec<Descriptor> {
-    let hides_server_addons = is_this_device(&settings.streaming_server_url);
+    let uses_this_device = is_this_device(&settings.streaming_server_url);
     addons
         .iter()
-        .filter(|addon| !(hides_server_addons && is_server_addon(addon)))
+        .filter(|addon| {
+            !is_server_addon(addon) || is_this_device(&addon.transport_url) == uses_this_device
+        })
         .cloned()
         .collect()
 }

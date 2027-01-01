@@ -46,7 +46,7 @@ impl AppPaths {
         let platform_root = dirs::data_local_dir().ok_or_else(|| {
             anyhow!("the operating system did not provide a local application-data directory")
         })?;
-        Ok(Self::from_root(platform_root.join("stremio-native")))
+        Ok(Self::from_root(crate::data_folder::resolve(&platform_root, 20)))
     }
 
     fn create_directories(&self) -> Result<()> {
@@ -155,18 +155,8 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
-    fn resolver_uses_stremio_native_suffix() {
-        let paths = AppPaths::resolve().expect("platform data directory should resolve");
-
-        assert_eq!(
-            paths.root().file_name().and_then(|name| name.to_str()),
-            Some("stremio-native")
-        );
-    }
-
-    #[test]
     fn every_derived_path_stays_below_root() {
-        let paths = AppPaths::from_root(PathBuf::from("platform-data").join("stremio-native"));
+        let paths = AppPaths::from_root(PathBuf::from("platform-data").join("KriKas Player"));
         let derived = [
             paths.database(),
             paths.logs(),

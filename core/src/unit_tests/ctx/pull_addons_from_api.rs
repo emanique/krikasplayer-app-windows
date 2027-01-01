@@ -284,10 +284,13 @@ mod local_server {
     }
 
     #[test]
-    fn server_addons_are_left_out_with_the_local_server() {
+    fn only_the_addons_of_the_local_server_stay_with_it() {
         let _env_mutex = TestEnv::reset().expect("Should have exclusive lock to TestEnv");
         let before = vec![addon("myplaylist", LOCAL), addon("other", OTHER)];
-        assert!(addons_after(LOCAL_SERVER, before, ActionCtx::PullAddonsFromAPI).is_empty());
+        assert_eq!(
+            addons_after(LOCAL_SERVER, before, ActionCtx::PullAddonsFromAPI),
+            vec![LOCAL]
+        );
     }
 
     #[test]

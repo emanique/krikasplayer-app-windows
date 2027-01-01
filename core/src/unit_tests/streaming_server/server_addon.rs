@@ -11,7 +11,7 @@ use crate::{
     },
     runtime::{
         msg::{Action, ActionCtx, ActionStreamingServer},
-        EnvFutureExt, Runtime, RuntimeAction, TryEnvFuture,
+        EnvError, EnvFutureExt, Runtime, RuntimeAction, TryEnvFuture,
     },
     types::{
         addon::{Descriptor, Manifest},
@@ -360,6 +360,91 @@ fn a_new_add_on_of_the_server_is_installed_from_its_list() {
         vec![SERVER_ADDON_URL, new_addon.as_str()],
         "the ones in the list, and nothing that is not an add-on of this server"
     );
+}
+
+/// The server of this device gives only MyPlaylist, which finds what it already has. The account
+/// never gets it, and with a central server selected it leaves again.
+#[test]
+fn the_server_of_this_device_gives_its_films_and_the_account_does_not_get_them() {
+    use crate::types::{
+        api::{APIResult, CollectionResponse, SuccessResponse},
+        profile::{Auth, AuthKey, User},
+        True,
+    };
+    use chrono::Utc;
+    use std::sync::{Arc, Mutex};
+
+    const DEVICE: &str = "http://127.0.0.1:11470";
+    const OTHER_SERVER: &str = "http://192.168.0.99:11470";
+    const DEVICE_ADDON_URL: &str = "http://127.0.0.1:11470/myplaylist/manifest.json";
+    let _env_mutex = TestEnv::reset().expect("Should have exclusive lock to TestEnv");
+    let of_central = Descriptor {
+        manifest: server_addon_manifest(),
+        ..addon_fixture(SERVER_ADDON_URL)
+    };
+    let account = vec![addon_fixture("https://on_this_device"), of_central];
+    *FETCH_HANDLER.write().unwrap() = Box::new({
+        let account = account.clone();
+        move |mut request: Request| {
+            assert!(!request.url.ends_with("/addonCollectionSet"), "{}", request.body);
+            if request.url == "https://api.strem.io/api/addonCollectionGet" {
+                return future::ok(Box::new(APIResult::Ok(CollectionResponse {
+                    addons: account.to_owned(),
+                    last_modified: Utc::now(),
+                })) as Box<dyn Any + Send>)
+                .boxed_env();
+            }
+            if request.url.starts_with(OTHER_SERVER) {
+                return future::err(EnvError::Fetch("switched off".to_owned())).boxed_env();
+            }
+            // It answers to everything, so that what is left out is not by chance.
+            if request.url.starts_with(DEVICE) && request.url.ends_with("/manifest.json") {
+                let id = request.url.rsplit('/').nth(1).unwrap().to_owned();
+                let id = format!("org.stremio.{id}");
+                return future::ok(Box::new(Manifest { id, ..server_addon_manifest() })
+                    as Box<dyn Any + Send>)
+                .boxed_env();
+            }
+            request.url = request.url.replace(DEVICE, STREAMING_SERVER_URL);
+            fetch_handler(request)
+        }
+    });
+    let mut profile = profile_with_server(vec![addon_fixture("https://on_this_device")]);
+    profile.settings.streaming_server_url = Url::parse(DEVICE).unwrap();
+    profile.auth = Some(Auth {
+        key: AuthKey("auth_key".to_owned()),
+        user: User::default(),
+    });
+    let mut settings = profile.settings.to_owned();
+    let (streaming_server, ..) = StreamingServer::new::<TestEnv>(&profile);
+    let (runtime, _rx) = Runtime::<TestEnv, _>::new(
+        TestModel {
+            ctx: Ctx {
+                profile,
+                ..Default::default()
+            },
+            streaming_server,
+        },
+        vec![],
+        1000,
+    );
+    let urls = || {
+        let model = runtime.model().unwrap();
+        let addons = model.ctx.profile.addons.iter();
+        addons.map(|addon| addon.transport_url.to_string()).collect::<Vec<_>>()
+    };
+    let dispatch = |action: Action| {
+        TestEnv::run(|| runtime.dispatch(RuntimeAction { field: None, action }));
+    };
+
+    dispatch(Action::StreamingServer(ActionStreamingServer::Reload));
+    assert_eq!(urls(), ["https://on_this_device/", DEVICE_ADDON_URL]);
+    dispatch(Action::Ctx(ActionCtx::PullAddonsFromAPI));
+    assert_eq!(urls(), ["https://on_this_device/", DEVICE_ADDON_URL]);
+
+    settings.streaming_server_url = Url::parse(OTHER_SERVER).unwrap();
+    dispatch(Action::Ctx(ActionCtx::UpdateSettings(settings)));
+    assert_eq!(urls(), ["https://on_this_device/"]);
 }
 
 #[test]

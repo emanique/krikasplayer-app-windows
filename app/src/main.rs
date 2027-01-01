@@ -48,6 +48,7 @@ mod config;
 pub mod crash_handler;
 pub mod customization;
 pub mod db;
+mod data_folder;
 mod deep_link;
 pub mod diagnostics;
 pub mod downloads;
@@ -380,6 +381,12 @@ async fn finish_startup(
     let ui_weak = ui.as_weak();
 
     lock_handler::init_db_with_lock_handling(paths::get().database()).await?;
+    if let Err(error) =
+        data_folder::finish_move(paths::get().root(), paths::get().streaming_server()).await
+    {
+        // The next start tries again.
+        tracing::error!(%error, "could not change the addresses of the old data folder");
+    }
     let credential_store: Arc<dyn credential_store::CredentialStore> =
         Arc::new(credential_store::PlatformCredentialStore::default());
     core_env::install_credential_store(credential_store.clone());

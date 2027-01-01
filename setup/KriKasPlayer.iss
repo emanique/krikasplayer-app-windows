@@ -13,13 +13,17 @@
 #define AppName "KriKas Player"
 #define AppExeName "KriKasPlayer.exe"
 #define OldExeName "stremio-native.exe"
+#define OldDirName "stremio-native"
+#define AppGuid "9B7477C6-8E3D-4EA7-A128-EB249D052C6C"
 
 [Setup]
-AppId={{9B7477C6-8E3D-4EA7-A128-EB249D052C6C}
+AppId={{{#AppGuid}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=KriKas
-DefaultDirName={localappdata}\Programs\KriKas Player
+; The folder of the installation that is there, unless it still has the name of until 1.3.2.
+DefaultDirName={code:InstallationFolder}
+UsePreviousAppDir=no
 DefaultGroupName=KriKas Player
 UsePreviousGroup=no
 DisableProgramGroupPage=yes
@@ -63,7 +67,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "startup"; Description: "{cm:StartupTask}"; GroupDescription: "{cm:StartupGroup}"; Flags: unchecked
 Name: "magnet"; Description: "{cm:MagnetTask}"; GroupDescription: "{cm:MagnetGroup}"; Flags: unchecked
 
-; The program had another file name until 1.3.0. An installation of then stays in its folder.
+; The program had another file name until 1.3.1.
 [InstallDelete]
 Type: files; Name: "{app}\{#OldExeName}"
 
@@ -98,13 +102,87 @@ Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; W
 ; Native", and the program had another file name. Change only the ones that open this app; the
 ; official app's are left alone.
 [Code]
-function OpensThisApp(const Target: String): Boolean;
+var
+  PreviousDir: String;
+
+function InitializeSetup(): Boolean;
 begin
-  Result := (CompareText(Target, ExpandConstant('{app}\{#AppExeName}')) = 0)
-    or (CompareText(Target, ExpandConstant('{app}\{#OldExeName}')) = 0);
+  if not RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppGuid}}_is1',
+    'Inno Setup: App Path', PreviousDir) then PreviousDir := '';
+  PreviousDir := RemoveBackslashUnlessRoot(PreviousDir);
+  Result := True;
 end;
 
-// Shortcuts that open the old file name, such as the ones pinned to the taskbar.
+function InstallationFolder(Param: String): String;
+begin
+  if (PreviousDir = '') or (CompareText(ExtractFileName(PreviousDir), '{#OldDirName}') = 0) then
+    Result := ExpandConstant('{localappdata}\Programs\KriKas Player')
+  else
+    Result := PreviousDir;
+end;
+
+// True when this installation leaves the folder with the old name.
+function LeavesOldFolder(): Boolean;
+begin
+  Result := (CompareText(ExtractFileName(PreviousDir), '{#OldDirName}') = 0)
+    and (CompareText(PreviousDir, ExpandConstant('{app}')) <> 0);
+end;
+
+// The app may be open from the old folder, where Setup does not look by itself.
+procedure RegisterExtraCloseApplicationsResources;
+begin
+  if not LeavesOldFolder() then Exit;
+  RegisterExtraCloseApplicationsResource(False, PreviousDir + '\{#AppExeName}');
+  RegisterExtraCloseApplicationsResource(False, PreviousDir + '\{#OldExeName}');
+end;
+
+// Removes from the old folder what Setup put there. Anything else stays, and the folder with it.
+procedure RemoveOldFolder();
+var
+  Found: TFindRec;
+  Attempt: Integer;
+begin
+  if not LeavesOldFolder() or not DirExists(PreviousDir) then Exit;
+  // The app that was open can take a moment to end.
+  for Attempt := 1 to 40 do
+  begin
+    DeleteFile(PreviousDir + '\{#AppExeName}');
+    DeleteFile(PreviousDir + '\{#OldExeName}');
+    if not FileExists(PreviousDir + '\{#AppExeName}') and not FileExists(PreviousDir + '\{#OldExeName}') then Break;
+    Sleep(250);
+  end;
+  if FindFirst(ExpandConstant('{app}\*.dll'), Found) then
+  try
+    repeat
+      DeleteFile(PreviousDir + '\' + Found.Name);
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+  DeleteFile(PreviousDir + '\licenses\mpv\LICENSE.GPL');
+  DeleteFile(PreviousDir + '\licenses\mpv\LICENSE.LGPL');
+  RemoveDir(PreviousDir + '\licenses\mpv');
+  RemoveDir(PreviousDir + '\licenses');
+  DeleteFile(PreviousDir + '\unins000.exe');
+  DeleteFile(PreviousDir + '\unins000.dat');
+  DeleteFile(PreviousDir + '\unins000.msg');
+  if not RemoveDir(PreviousDir) then
+    Log('The old folder has other files and stays: ' + PreviousDir);
+end;
+
+function OpensOldFile(const Target: String): Boolean;
+begin
+  Result := (CompareText(Target, ExpandConstant('{app}\{#OldExeName}')) = 0)
+    or (LeavesOldFolder() and ((CompareText(Target, PreviousDir + '\{#AppExeName}') = 0)
+      or (CompareText(Target, PreviousDir + '\{#OldExeName}') = 0)));
+end;
+
+function OpensThisApp(const Target: String): Boolean;
+begin
+  Result := (CompareText(Target, ExpandConstant('{app}\{#AppExeName}')) = 0) or OpensOldFile(Target);
+end;
+
+// Shortcuts that open the file of before, such as the ones pinned to the taskbar.
 procedure RetargetShortcuts(const Folder: String);
 var
   Shell, Link: Variant;
@@ -116,9 +194,11 @@ begin
       try
         Shell := CreateOleObject('WScript.Shell');
         Link := Shell.CreateShortcut(Folder + '\' + Found.Name);
-        if CompareText(Link.TargetPath, ExpandConstant('{app}\{#OldExeName}')) = 0 then
+        if OpensOldFile(Link.TargetPath) then
         begin
           Link.TargetPath := ExpandConstant('{app}\{#AppExeName}');
+          Link.WorkingDirectory := ExpandConstant('{app}');
+          Link.IconLocation := ExpandConstant('{app}\{#AppExeName},0');
           Link.Save;
         end;
       except
@@ -173,5 +253,6 @@ begin
     RetargetShortcuts(ExpandConstant('{group}'));
     RetargetShortcuts(Pinned + '\TaskBar');
     RetargetShortcuts(Pinned + '\StartMenu');
+    RemoveOldFolder();
   end;
 end;

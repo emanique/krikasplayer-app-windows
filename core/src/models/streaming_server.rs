@@ -320,13 +320,7 @@ impl<E: Env + 'static> UpdateWithCtx<E> for StreamingServer {
                             .join(base_url_effects)
                             .join(remote_url_effects)
                             .join(
-                                Effects::many(
-                                    (!is_this_device(url))
-                                        .then(|| get_server_addons::<E>(url))
-                                        .into_iter()
-                                        .collect(),
-                                )
-                                .unchanged(),
+                                Effects::one(get_server_addons::<E>(url)).unchanged(),
                             )
                     }
                     Err(error) => {
@@ -516,6 +510,8 @@ fn server_addon_urls(server: &Url, paths: &[impl AsRef<str>]) -> Vec<Url> {
         .filter(|path| !path.contains("//"))
         .filter_map(|path| server.join(path).ok())
         .filter(|url| url.origin() == server.origin() && is_server_addon_url(url))
+        // The server of this device is there to play: of its add-ons only the films it already has.
+        .filter(|url| !is_this_device(server) || url.path().ends_with(KNOWN_SERVER_ADDONS[0]))
         .collect()
 }
 

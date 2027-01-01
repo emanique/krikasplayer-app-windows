@@ -6,19 +6,21 @@ Uninstalling the app keeps its data on the computer. These steps delete it, and 
 2. Press **Windows + R**, paste this and press Enter:
 
    ```
-   %LOCALAPPDATA%\stremio-native
+   %LOCALAPPDATA%\KriKas Player
    ```
 
-3. Copy to another folder whatever you want to keep, such as `downloads`. Then go up one folder and delete `stremio-native`.
+3. Copy to another folder whatever you want to keep, such as `downloads`. Then go up one folder and delete `KriKas Player`.
 4. The keys of debrid services and other integrations are in Windows: open **Control Panel → Credential Manager → Windows Credentials** and remove the entries with `stremio-native` in the name.
 
-The folder keeps the name it had in the first versions, so that nobody loses their data in an update. Pictures taken in the player stay in **Pictures → KriKas Player**.
+Until version 1.3.2 the folder was called `stremio-native`. The app gives it the new name the first time it opens after the update, with everything in it. Pictures taken in the player stay in **Pictures → KriKas Player**.
 
 ## 🇵🇹 Apagar também os dados
 
 1. [Desinstale a app](../README.md#%EF%B8%8F-uninstall) primeiro.
-2. Carregue em **Windows + R**, cole `%LOCALAPPDATA%\stremio-native` e carregue em Enter.
-3. Copie para outra pasta o que quiser guardar, por exemplo `downloads`. Depois suba uma pasta e apague `stremio-native`.
+2. Carregue em **Windows + R**, cole `%LOCALAPPDATA%\KriKas Player` e carregue em Enter.
+3. Copie para outra pasta o que quiser guardar, por exemplo `downloads`. Depois suba uma pasta e apague `KriKas Player`.
 4. Em **Painel de Controlo → Gestor de Credenciais → Credenciais do Windows**, remova as entradas com `stremio-native` no nome.
+
+Até à versão 1.3.2 a pasta chamava-se `stremio-native`. A app muda-lhe o nome na primeira vez que abre depois da actualização, com tudo o que lá está.
 
 Isto não se pode desfazer. O que está num servidor central não é apagado.
