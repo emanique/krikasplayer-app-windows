@@ -182,6 +182,7 @@ dependencies = [
  "cipher 0.5.2",
  "cpubits",
  "cpufeatures 0.3.0",
+ "zeroize",
 ]
 
 [[package]]
@@ -707,8 +708,8 @@ dependencies = [
 
 [[package]]
 name = "async-sevenz"
-version = "1.1.1"
-source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=aab786ea26ca6f7142a3d771f274a67d147bf44d#aab786ea26ca6f7142a3d771f274a67d147bf44d"
+version = "1.1.2"
+source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=4d9330b0017bb3461201860ff3e059718a3ea49f#4d9330b0017bb3461201860ff3e059718a3ea49f"
 dependencies = [
  "autocxx",
  "autocxx-build",
@@ -3041,8 +3042,8 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "enginefs"
-version = "1.1.1"
-source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=aab786ea26ca6f7142a3d771f274a67d147bf44d#aab786ea26ca6f7142a3d771f274a67d147bf44d"
+version = "1.1.2"
+source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=4d9330b0017bb3461201860ff3e059718a3ea49f#4d9330b0017bb3461201860ff3e059718a3ea49f"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5836,8 +5837,8 @@ dependencies = [
 
 [[package]]
 name = "libtorrent-sys"
-version = "1.1.1"
-source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=aab786ea26ca6f7142a3d771f274a67d147bf44d#aab786ea26ca6f7142a3d771f274a67d147bf44d"
+version = "1.1.2"
+source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=4d9330b0017bb3461201860ff3e059718a3ea49f#4d9330b0017bb3461201860ff3e059718a3ea49f"
 dependencies = [
  "cxx",
  "cxx-build",
@@ -6090,9 +6091,9 @@ dependencies = [
 
 [[package]]
 name = "lzma-rust2"
-version = "0.16.5"
+version = "0.26.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca93e534d1142d1d0dcca6d25fe302508a5dfb40b302802904577725ea0b695b"
+checksum = "77b1ef24c57b441d91c7f70c72848ba55b1cf17838843d0a4ea75a9115284221"
 dependencies = [
  "sha2 0.11.0",
 ]
@@ -7947,9 +7948,9 @@ checksum = "439ee305def115ba05938db6eb1644ff94165c5ab5e9420d1c1bcedbba909391"
 
 [[package]]
 name = "ppmd-rust"
-version = "1.4.0"
+version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "efca4c95a19a79d1c98f791f10aebd5c1363b473244630bb7dbde1dc98455a24"
+checksum = "4edb17caef3dff99bf51ec861740f49c9f101414b977badc7799eaa8e3f5784c"
 
 [[package]]
 name = "ppv-lite86"
@@ -8230,9 +8231,9 @@ dependencies = [
 
 [[package]]
 name = "quick-xml"
-version = "0.40.1"
+version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2474bd2e5029e7ccb6abb2ba48cf2383a333851dedf495901544281590c7da7f"
+checksum = "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
 dependencies = [
  "memchr",
  "serde",
@@ -9558,8 +9559,8 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "1.1.1"
-source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=aab786ea26ca6f7142a3d771f274a67d147bf44d#aab786ea26ca6f7142a3d771f274a67d147bf44d"
+version = "1.1.2"
+source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=4d9330b0017bb3461201860ff3e059718a3ea49f#4d9330b0017bb3461201860ff3e059718a3ea49f"
 dependencies = [
  "anyhow",
  "argon2",
@@ -9593,7 +9594,7 @@ dependencies = [
  "notify",
  "once_cell",
  "open",
- "quick-xml 0.40.1",
+ "quick-xml 0.41.0",
  "rand 0.9.5",
  "ratatui",
  "rayon",
@@ -9630,7 +9631,7 @@ dependencies = [
  "winres",
  "x509-parser",
  "yenc",
- "zip 8.6.0",
+ "zip 9.10.1",
 ]
 
 [[package]]
@@ -9651,8 +9652,8 @@ dependencies = [
 
 [[package]]
 name = "settings-gui"
-version = "1.1.1"
-source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=aab786ea26ca6f7142a3d771f274a67d147bf44d#aab786ea26ca6f7142a3d771f274a67d147bf44d"
+version = "1.1.2"
+source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=4d9330b0017bb3461201860ff3e059718a3ea49f#4d9330b0017bb3461201860ff3e059718a3ea49f"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -11605,12 +11606,6 @@ dependencies = [
  "bincode",
  "serde",
 ]
-
-[[package]]
-name = "typed-path"
-version = "0.12.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e28f89b80c87b8fb0cf04ab448d5dd0dd0ade2f8891bae878de66a75a28600e"
 
 [[package]]
 name = "typed-path"
@@ -13594,49 +13589,32 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "8.6.0"
+version = "9.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d04a6b5381502aa6087c94c669499eb1602eb9c5e8198e534de571f7154809b"
+checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "aes 0.9.1",
  "bzip2",
- "constant_time_eq 0.4.2",
+ "constant_time_eq 0.6.2",
  "crc32fast",
  "deflate64",
  "flate2",
  "getrandom 0.4.3",
  "hmac",
  "indexmap 2.14.0",
+ "libc",
  "lzma-rust2",
  "memchr",
+ "nix 0.31.3",
  "pbkdf2",
  "ppmd-rust",
  "sha1 0.11.0",
  "time",
- "typed-path 0.12.3",
- "zeroize",
- "zopfli",
- "zstd",
-]
-
-[[package]]
-name = "zip"
-version = "9.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
-dependencies = [
- "constant_time_eq 0.6.2",
- "crc32fast",
- "flate2",
- "getrandom 0.4.3",
- "indexmap 2.14.0",
- "libc",
- "memchr",
- "nix 0.31.3",
- "typed-path 0.13.0",
+ "typed-path",
  "windows-sys 0.61.2",
  "zeroize",
  "zopfli",
+ "zstd",
 ]
 
 [[package]]
@@ -13675,18 +13653,18 @@ dependencies = [
 
 [[package]]
 name = "zstd"
-version = "0.13.6"
+version = "0.14.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b04655dc7bf4abd8ebe23dac6bef20fceea52a29ad19e37a4101b3951d7e8b45"
+checksum = "d25f36787002b70aac879a442581115c6e081666bcb8c3ed9e84ce39d7808e7f"
 dependencies = [
  "zstd-safe",
 ]
 
 [[package]]
 name = "zstd-safe"
-version = "7.4.2"
+version = "8.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df2575690b2a3eccad509fe7898cdde32a5afca06a06449ff4dcfb318c7b7281"
+checksum = "0f95732a2aa71ff534f91aeeab9563307c63f6cf74e84c6dac899e6bcdec8fcc"
 dependencies = [
  "zstd-sys",
 ]

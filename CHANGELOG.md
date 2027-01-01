@@ -9,6 +9,7 @@ This file records notable changes to KriKas Player relative to the initial sourc
 - The installer is in Portuguese, with English to choose.
 - Built-in server: the films that it already has are a source of their own, MyPlaylist, as with a central server.
 - The folders of the app are now called `KriKas Player`. An update moves the program and the data of before, with the account, the settings and the downloads.
+- Built-in server 1.1.2: a film no longer stops halfway while it is being downloaded, one larger than the free disk plays to the end, and with a cache of size 0 films are not kept.
 - An update is checked against the release page before it is installed, and the libraries of the app are newer.
 
 ## 1.3.2 - 2027-01-01

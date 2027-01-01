@@ -48,7 +48,7 @@ zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 slint = { version = "1.17.1", default-features = false }
 slint-build = "1.17.1"
 stremio-core = { path = "core", features = ["derive", "analytics", "env-future-send"] }
-stream-server = { git = "https://github.com/emanique/krikasplayer-local-server.git", rev = "aab786ea26ca6f7142a3d771f274a67d147bf44d", package = "server", default-features = false, features = ["libtorrent"] }
+stream-server = { git = "https://github.com/emanique/krikasplayer-local-server.git", rev = "4d9330b0017bb3461201860ff3e059718a3ea49f", package = "server", default-features = false, features = ["libtorrent"] }
 sha2 = "0.11.0"
 sys-locale = "0.3.2"
 thiserror = "2.0.20"
