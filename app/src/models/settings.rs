@@ -3260,7 +3260,7 @@ pub fn sync_data_export(
             // The core has the address of another service, and the browser does not know the
             // certificate of the server.
             let address = core_env::servers::resolve(url.as_str());
-            match open::that(address.as_deref().unwrap_or_default()) {
+            match crate::web_link::open(address.as_deref().unwrap_or_default()) {
                 Ok(()) if address.is_some() => {
                     ui.set_settings_export_state(3);
                     ui.set_settings_export_detail("".into());

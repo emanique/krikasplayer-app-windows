@@ -511,7 +511,7 @@ pub fn setup(
             tracing::warn!("refused untrusted addon configuration URL");
             return;
         }
-        if let Err(error) = open::that(configuration_url.as_str()) {
+        if let Err(error) = crate::web_link::open(configuration_url.as_str()) {
             tracing::error!(%error, "failed to open addon configuration");
         }
     });

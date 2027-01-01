@@ -89,6 +89,7 @@ mod theme_studio;
 mod themes_shared;
 mod thumbnail_preview;
 mod tray;
+mod web_link;
 mod window_events;
 mod window_hooks;
 mod window_style;

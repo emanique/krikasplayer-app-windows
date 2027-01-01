@@ -395,9 +395,7 @@ pub fn setup_ui_callbacks(
     });
 
     ui.on_open_external_url(|url| {
-        // The browser does not know the certificate of the server.
-        let url = core_env::servers::plain_address(&url);
-        if let Err(error) = open::that(&url) {
+        if let Err(error) = crate::web_link::open(&url) {
             tracing::error!(%error, %url, "failed to open external url");
         }
     });

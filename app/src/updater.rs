@@ -432,7 +432,46 @@ fn stage_installer(version: &str) -> Result<PathBuf> {
         bail!("self_update did not stage the installer");
     }
 
+    let sums = published_sums(&release_tag)?;
+    let bytes = std::fs::read(&installer).context("failed to read the staged installer")?;
+    if let Err(error) = check_installer(&sums, version, &bytes) {
+        let _ = std::fs::remove_file(&installer);
+        return Err(error);
+    }
+
     Ok(installer)
+}
+
+/// The list with the SHA-256 of the files of a release, which is published with them.
+#[cfg(target_os = "windows")]
+fn published_sums(release_tag: &str) -> Result<String> {
+    let url = format!(
+        "https://github.com/{REPOSITORY_OWNER}/{REPOSITORY_NAME}/releases/download/{release_tag}/SHA256SUMS.txt"
+    );
+    let mut sums = Vec::new();
+    self_update::Download::from_url(&url)
+        .download_to(&mut sums)
+        .context("the release has no SHA256SUMS.txt")?;
+    String::from_utf8(sums).context("SHA256SUMS.txt is not text")
+}
+
+/// The archive of a release has the same installer that is published beside it, and that one is in
+/// the list.
+#[cfg(any(target_os = "windows", test))]
+fn check_installer(sums: &str, version: &str, installer: &[u8]) -> Result<()> {
+    use sha2::{Digest, Sha256};
+
+    let name = format!("KriKasPlayerSetup-v{}-x64.exe", display_version(version));
+    let expected = sums
+        .lines()
+        .filter_map(|line| line.trim().split_once(char::is_whitespace))
+        .find(|(_, file)| file.trim_start().trim_start_matches('*') == name)
+        .map(|(sum, _)| sum)
+        .with_context(|| format!("SHA256SUMS.txt does not have {name}"))?;
+    if !hex::encode(Sha256::digest(installer)).eq_ignore_ascii_case(expected) {
+        bail!("the installer is not the published one");
+    }
+    Ok(())
 }
 
 #[cfg(target_os = "windows")]
@@ -640,6 +679,18 @@ mod tests {
             .asset_for("x86_64-pc-windows-msvc", Some(WINDOWS_ASSET_IDENTIFIER))
             .unwrap();
         assert_eq!(found.name, archive);
+    }
+
+    #[test]
+    fn only_the_published_installer_is_accepted() {
+        let sum = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        let other = "0".repeat(64);
+        let sums = format!("{other}  KriKasPlayer-v1.3.3-x86_64-pc-windows-msvc.zip\n{sum}  KriKasPlayerSetup-v1.3.3-x64.exe\n");
+        assert!(check_installer(&sums, "v1.3.3", b"abc").is_ok());
+        assert!(check_installer(&sums.to_uppercase().replace("KRIKASPLAYERSETUP-V1.3.3-X64.EXE", "*KriKasPlayerSetup-v1.3.3-x64.exe"), "1.3.3", b"abc").is_ok());
+        assert!(check_installer(&sums, "1.3.3", b"abd").is_err());
+        assert!(check_installer(&sums, "1.3.4", b"abc").is_err());
+        assert!(check_installer("", "1.3.3", b"abc").is_err());
     }
 
     /// Needs the network and a published release: run it after publishing a version, with

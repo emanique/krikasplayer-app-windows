@@ -2341,8 +2341,7 @@ impl NativePlaybackBridge {
                     tracing::warn!("no downloadable external subtitle is loaded");
                     return;
                 };
-                let subtitle_url = core_env::servers::plain_address(&subtitle_url);
-                if let Err(error) = open::that(&subtitle_url) {
+                if let Err(error) = crate::web_link::open(&subtitle_url) {
                     tracing::error!(%error, %subtitle_url, "failed to open subtitle URL");
                 }
             }
@@ -2352,11 +2351,11 @@ impl NativePlaybackBridge {
             let session = self.session.clone();
             move || {
                 let url = lock_session(&session).url.clone();
-                let Some(url) = url.as_deref().map(core_env::servers::plain_address) else {
+                let Some(url) = url else {
                     tracing::warn!("cannot open an external player before a stream is loaded");
                     return;
                 };
-                if let Err(error) = open::that(&url) {
+                if let Err(error) = crate::web_link::open(&url) {
                     tracing::error!(%error, %url, "failed to open stream in an external player");
                 }
             }
@@ -2400,11 +2399,11 @@ impl NativePlaybackBridge {
             let session = self.session.clone();
             move || {
                 let url = lock_session(&session).url.clone();
-                let Some(url) = url.as_deref().map(core_env::servers::plain_address) else {
+                let Some(url) = url else {
                     tracing::warn!("cannot download video before a stream is loaded");
                     return;
                 };
-                if let Err(error) = open::that(&url) {
+                if let Err(error) = crate::web_link::open(&url) {
                     tracing::error!(%error, %url, "failed to open video download URL");
                 }
             }
