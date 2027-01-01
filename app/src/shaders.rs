@@ -688,7 +688,9 @@ pub async fn download_shaders_if_needed(config_dir: &Path) -> Result<()> {
                 Err(_) => continue,
             };
 
-            let name = file.name().to_string();
+            let Ok(name) = file.name().map(|name| name.to_string()) else {
+                continue;
+            };
             if name.contains("__MACOSX") {
                 continue;
             }
