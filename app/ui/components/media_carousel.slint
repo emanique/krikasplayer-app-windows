@@ -16,7 +16,6 @@ export component MediaCatalogRow inherits MetaRow {
         : (root.poster-shape == "square"
             ? (root.card-width - 2 * root.unit) + 6 * root.unit
             : (root.card-width - 2 * root.unit) * Theme.poster-shape-ratio + 6 * root.unit);
-    in property <bool> show-close-button: false;
     in property <bool> show-play-button: false;
     in property <bool> show-menu-button: false;
     in property <bool> enable-lazy-loading: true;
@@ -26,7 +25,6 @@ export component MediaCatalogRow inherits MetaRow {
     in property <bool> enable-hover-preview: false;
     in property <duration> hover-preview-delay: 1200ms;
     callback item-selected(string, string, string);
-    callback remove-clicked(string);
     callback play-clicked(string);
     callback context-requested(string, length, length);
     callback dismiss-clicked(string);
@@ -78,7 +76,6 @@ export component MediaCatalogRow inherits MetaRow {
         unit: root.unit;
         poster-shape: root.poster-shape;
         item: card-item;
-        show-close-button: root.show-close-button;
         show-play-button: root.show-play-button && card-item.can-play;
         show-menu-button: root.show-menu-button;
         enable-lazy-loading: root.enable-lazy-loading;
@@ -93,7 +90,6 @@ export component MediaCatalogRow inherits MetaRow {
         clicked => {
             root.item-selected(card-item.id, card-item.media-type, card-item.video-id);
         }
-        remove-clicked => { root.remove-clicked(card-item.id); }
         play-clicked => { root.play-clicked(card-item.id); }
         context-requested(x, y) => { root.context-requested(card-item.id, x, y); }
         dismiss-requested => { root.dismiss-clicked(card-item.id); }

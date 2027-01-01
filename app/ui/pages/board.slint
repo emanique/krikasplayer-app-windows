@@ -186,7 +186,6 @@ export component BoardPage inherits Rectangle {
                 card-width: section-card-width;
                 card-height: section-card-height;
                 items: section.items;
-                show-close-button: section.is-continue-watching;
                 show-menu-button: section.is-continue-watching;
                 show-play-button: section.is-continue-watching;
                 library-context-menu: section.is-continue-watching;
@@ -211,11 +210,6 @@ export component BoardPage inherits Rectangle {
                 }
                 play-clicked(id) => {
                     root.play-clicked(id);
-                }
-                remove-clicked(id) => {
-                    if (section.is-continue-watching) {
-                        root.remove-continue-watching(id);
-                    }
                 }
                 dismiss-clicked(id) => {
                     if (section.is-continue-watching) {

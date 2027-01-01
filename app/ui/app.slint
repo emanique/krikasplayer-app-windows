@@ -1658,22 +1658,31 @@ export component MainWindow inherits Window {
                         font-weight: 700;
                         vertical-alignment: center;
                     }
-                    PillButton {
-                        height: 2.5 * root.ui-unit;
-                        unit: root.ui-unit;
-                        label: @tr("UPDATER_INSTALL_BUTTON" => "Install");
-                        surface-color: Theme.text-primary;
-                        accent-color: Theme.background;
-                        clicked => { root.update-install(); }
+                    // A layout gives its own height to what is in it: the buttons need one each to stay
+                    // in the middle of the band.
+                    VerticalLayout {
+                        alignment: center;
+                        PillButton {
+                            height: 2.5 * root.ui-unit;
+                            unit: root.ui-unit;
+                            label: @tr("UPDATER_INSTALL_BUTTON" => "Install");
+                            surface-color: Theme.background;
+                            hover-color: Theme.background.with-alpha(0.8);
+                            clicked => { root.update-install(); }
+                        }
                     }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    IconAction {
-                        width: 3 * root.ui-unit;
-                        height: 3 * root.ui-unit;
-                        unit: root.ui-unit;
-                        icon-source: @image-url("assets/images/icons/close.svg");
-                        accessible-name: @tr("BUTTON_CLOSE" => "Close");
-                        clicked => { root.updater-banner-dismissed = true; }
+                    VerticalLayout {
+                        alignment: center;
+                        IconAction {
+                            width: 3 * root.ui-unit;
+                            height: 3 * root.ui-unit;
+                            unit: root.ui-unit;
+                            icon-size: root.ui-unit;
+                            icon-source: @image-url("assets/images/icons/close.svg");
+                            accessible-name: @tr("BUTTON_CLOSE" => "Close");
+                            clicked => { root.updater-banner-dismissed = true; }
+                        }
                     }
                 }
             }

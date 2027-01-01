@@ -2,6 +2,12 @@
 
 This file records notable changes to KriKas Player relative to the initial source snapshot.
 
+## 1.3.3 - 2027-01-01
+
+- New version: the button of the orange band shows its text again, in the middle of the band.
+- Continue watching: long titles are no longer cut, and the cross on the cards is gone. Removing is in the menu of the three dots.
+- The installer is in Portuguese, with English to choose.
+
 ## 1.3.2 - 2027-01-01
 
 - Discover: the filters of a catalog show their names again, each one with a list of its values, as in the web player.

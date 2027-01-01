@@ -445,6 +445,8 @@ fn launch_installer(installer: &std::path::Path) -> Result<()> {
             "/CLOSEAPPLICATIONS",
             "/RESTARTAPPLICATIONS",
             "/LOG",
+            // The language of the app, which may not be the one of Windows.
+            if crate::i18n::language().starts_with("pt") { "/LANG=portuguese" } else { "/LANG=english" },
         ])
         .spawn()
         .with_context(|| format!("failed to launch {}", installer.display()))?;

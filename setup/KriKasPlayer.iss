@@ -32,6 +32,10 @@ CloseApplications=force
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; Portuguese, the first language, is proposed on any Windows; the other one is chosen in the dialog
+; or with /LANG, which the app gives when it updates itself.
+LanguageDetectionMethod=none
+ShowLanguageDialog=yes
 OutputDir={#ArtifactsDir}
 OutputBaseFilename=KriKasPlayerSetup-v{#AppVersion}-x64
 SetupIconFile=..\app\assets\app.ico
@@ -40,10 +44,24 @@ VersionInfoVersion={#AppVersion}
 VersionInfoProductName={#AppName}
 VersionInfoProductVersion={#AppVersion}
 
+[Languages]
+Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+portuguese.StartupTask=Iniciar o KriKas Player quando entro no Windows
+portuguese.StartupGroup=Arranque:
+portuguese.MagnetTask=Abrir os links magnet com o KriKas Player
+portuguese.MagnetGroup=Links:
+english.StartupTask=Start KriKas Player when I sign in
+english.StartupGroup=Startup:
+english.MagnetTask=Open magnet links with KriKas Player
+english.MagnetGroup=Link handling:
+
 [Tasks]
-Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
-Name: "startup"; Description: "Start KriKas Player when I sign in"; GroupDescription: "Startup:"; Flags: unchecked
-Name: "magnet"; Description: "Open magnet links with KriKas Player"; GroupDescription: "Link handling:"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "startup"; Description: "{cm:StartupTask}"; GroupDescription: "{cm:StartupGroup}"; Flags: unchecked
+Name: "magnet"; Description: "{cm:MagnetTask}"; GroupDescription: "{cm:MagnetGroup}"; Flags: unchecked
 
 ; The program had another file name until 1.3.0. An installation of then stays in its folder.
 [InstallDelete]
@@ -74,7 +92,7 @@ Root: HKCU; Subkey: "Software\Classes\magnet\DefaultIcon"; ValueType: string; Va
 Root: HKCU; Subkey: "Software\Classes\magnet\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExeName}"" ""%1"""; Tasks: magnet
 
 [Run]
-Filename: "{app}\{#AppExeName}"; Description: "Launch KriKas Player"; WorkingDir: "{app}"; Flags: nowait postinstall
+Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; WorkingDir: "{app}"; Flags: nowait postinstall
 
 ; The shortcuts were called "Stremio" (the name the official app uses) and then "Stremio
 ; Native", and the program had another file name. Change only the ones that open this app; the
