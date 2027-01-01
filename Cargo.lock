@@ -708,8 +708,8 @@ dependencies = [
 
 [[package]]
 name = "async-sevenz"
-version = "1.1.2"
-source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=4d9330b0017bb3461201860ff3e059718a3ea49f#4d9330b0017bb3461201860ff3e059718a3ea49f"
+version = "1.1.3"
+source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=88299157fcdda32c9450d238916d7f5ad655a10e#88299157fcdda32c9450d238916d7f5ad655a10e"
 dependencies = [
  "autocxx",
  "autocxx-build",
@@ -3042,8 +3042,8 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "enginefs"
-version = "1.1.2"
-source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=4d9330b0017bb3461201860ff3e059718a3ea49f#4d9330b0017bb3461201860ff3e059718a3ea49f"
+version = "1.1.3"
+source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=88299157fcdda32c9450d238916d7f5ad655a10e#88299157fcdda32c9450d238916d7f5ad655a10e"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5606,7 +5606,7 @@ dependencies = [
 
 [[package]]
 name = "krikas-player"
-version = "1.3.3"
+version = "1.3.4"
 dependencies = [
  "anyhow",
  "arboard",
@@ -5837,8 +5837,8 @@ dependencies = [
 
 [[package]]
 name = "libtorrent-sys"
-version = "1.1.2"
-source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=4d9330b0017bb3461201860ff3e059718a3ea49f#4d9330b0017bb3461201860ff3e059718a3ea49f"
+version = "1.1.3"
+source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=88299157fcdda32c9450d238916d7f5ad655a10e#88299157fcdda32c9450d238916d7f5ad655a10e"
 dependencies = [
  "cxx",
  "cxx-build",
@@ -9559,8 +9559,8 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "1.1.2"
-source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=4d9330b0017bb3461201860ff3e059718a3ea49f#4d9330b0017bb3461201860ff3e059718a3ea49f"
+version = "1.1.3"
+source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=88299157fcdda32c9450d238916d7f5ad655a10e#88299157fcdda32c9450d238916d7f5ad655a10e"
 dependencies = [
  "anyhow",
  "argon2",
@@ -9652,8 +9652,8 @@ dependencies = [
 
 [[package]]
 name = "settings-gui"
-version = "1.1.2"
-source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=4d9330b0017bb3461201860ff3e059718a3ea49f#4d9330b0017bb3461201860ff3e059718a3ea49f"
+version = "1.1.3"
+source = "git+https://github.com/emanique/krikasplayer-local-server.git?rev=88299157fcdda32c9450d238916d7f5ad655a10e#88299157fcdda32c9450d238916d7f5ad655a10e"
 dependencies = [
  "anyhow",
  "async-trait",

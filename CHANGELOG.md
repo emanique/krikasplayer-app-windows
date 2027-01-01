@@ -2,6 +2,10 @@
 
 This file records notable changes to KriKas Player relative to the initial source snapshot.
 
+## 1.3.4 - 2027-01-02
+
+- Built-in server 1.1.3: a film that is still being downloaded plays from the first try on a slow disk too, and a film is no longer left in the disk when the computer is switched off while it starts.
+
 ## 1.3.3 - 2027-01-01
 
 - New version: the button of the orange band shows its text again, in the middle of the band.
