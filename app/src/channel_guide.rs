@@ -7,11 +7,15 @@ use playback_mpv::PlaybackState;
 use serde_json::Value;
 use slint::{ComponentHandle, ModelRc, VecModel, Weak};
 use std::{
+    collections::HashMap,
     sync::{LazyLock, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
-use stremio_core::{models::player::Selected, types::addon::ResourceRequest};
-use tokio::{task::JoinHandle, time::Instant};
+use stremio_core::{
+    models::player::Selected,
+    types::addon::{Descriptor, ResourcePath, ResourceRequest},
+};
+use tokio::{sync::Notify, task::JoinHandle, time::Instant};
 
 const REFRESH: Duration = Duration::from_secs(10 * 60);
 const RETRY: Duration = Duration::from_secs(60);
@@ -119,6 +123,104 @@ async fn follow(ui: Weak<MainWindow>, address: String) {
         let _ = ui.upgrade_in_event_loop(|ui| show(&ui));
         tokio::time::sleep(TICK).await;
     }
+}
+
+/// What a channel of the Board shows now.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OnNow {
+    pub title: String,
+    /// In steps, so that the cards do not change all the time.
+    pub progress: f32,
+}
+
+/// The schedules of the channels that were started, by address, and when to ask for them again.
+#[derive(Default)]
+struct Started {
+    addresses: Vec<String>,
+    schedules: HashMap<String, (Instant, Vec<Programme>)>,
+    /// The Board was on the screen since the last look.
+    seen: bool,
+}
+
+static STARTED: LazyLock<Mutex<Started>> = LazyLock::new(Default::default);
+static STARTED_CHANGED: Notify = Notify::const_new();
+const STARTED_MAX: usize = 20;
+const STARTED_TICK: Duration = Duration::from_secs(30);
+
+fn started() -> MutexGuard<'static, Started> {
+    STARTED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What is on now in each of these channels, as far as their schedules are known. The ones that
+/// are missing are asked for.
+pub fn on_now<'a>(ids: impl Iterator<Item = &'a str>, addons: &[Descriptor]) -> HashMap<String, OnNow> {
+    let now = Utc::now();
+    let channels = ids
+        .take(STARTED_MAX)
+        .filter_map(|id| {
+            let path = ResourcePath::without_extra("meta", "tv", id);
+            let addon = addons.iter().find(|addon| addon.manifest.is_resource_supported(&path))?;
+            Some((id, schedule_address(&ResourceRequest::new(addon.transport_url.clone(), path))))
+        })
+        .collect::<Vec<_>>();
+    let mut started = started();
+    started.seen = true;
+    started.addresses = channels.iter().map(|(_, address)| address.clone()).collect();
+    if started.addresses.iter().any(|address| !started.schedules.contains_key(address)) {
+        STARTED_CHANGED.notify_one();
+    }
+    channels
+        .into_iter()
+        .filter_map(|(id, address)| {
+            let (_, programmes) = started.schedules.get(&address)?;
+            let programme = programmes.iter().find(|programme| programme.is_on(now))?;
+            let progress = (programme.progress(now) * 50.0).round() / 50.0;
+            (!programme.title.is_empty())
+                .then(|| (id.to_owned(), OnNow { title: programme.title.clone(), progress }))
+        })
+        .collect()
+}
+
+/// Keeps the schedules of the started channels, and says when it is time to look at them again.
+pub fn follow_started_channels(look: impl Fn() + Send + 'static) {
+    tokio::spawn(async move {
+        loop {
+            let now = Instant::now();
+            let wanted = {
+                let mut started = started();
+                let Started { addresses, schedules, seen } = &mut *started;
+                schedules.retain(|address, _| addresses.contains(address));
+                if std::mem::take(seen) {
+                    addresses
+                        .iter()
+                        .filter(|address| schedules.get(*address).is_none_or(|(again, _)| *again <= now))
+                        .cloned()
+                        .collect::<Vec<_>>()
+                } else {
+                    Vec::new()
+                }
+            };
+            let loaded = futures::future::join_all(wanted.into_iter().map(|address| async move {
+                let loaded = load(&address).await;
+                (address, loaded)
+            }))
+            .await;
+            for (address, loaded) in loaded {
+                let mut started = started();
+                let schedule = match loaded {
+                    Ok(programmes) => (Instant::now() + REFRESH, programmes),
+                    Err(error) => {
+                        tracing::warn!(%error, "could not load the schedule of a started channel");
+                        let known = started.schedules.remove(&address).map(|(_, programmes)| programmes);
+                        (Instant::now() + RETRY, known.unwrap_or_default())
+                    }
+                };
+                started.schedules.insert(address, schedule);
+            }
+            look();
+            let _ = tokio::time::timeout(STARTED_TICK, STARTED_CHANGED.notified()).await;
+        }
+    });
 }
 
 /// The add-on of the channel gives its schedule: the core does not keep the times of the programmes.

@@ -139,8 +139,12 @@ export component BoardPage inherits Rectangle {
 
         for section in root.sections : Rectangle {
             property <string> p-shape: section.poster-shape != "" ? section.poster-shape : "poster";
+            // The channels that were started have wider cards, as in the web player.
+            property <length> section-card-width: section.is-continue-watching && p-shape == "landscape"
+                ? 14 * root.unit
+                : root.card-width;
             property <length> section-card-height: p-shape == "landscape"
-                ? (root.card-width - 2 * root.unit) * Theme.landscape-shape-ratio + 6 * root.unit
+                ? (section-card-width - 2 * root.unit) * Theme.landscape-shape-ratio + 6 * root.unit
                 : (p-shape == "square"
                     ? (root.card-width - 2 * root.unit) + 6 * root.unit
                     : root.card-height);
@@ -175,21 +179,21 @@ export component BoardPage inherits Rectangle {
                 height: parent.height;
                 unit: root.unit;
                 poster-shape: p-shape;
-                title: section.is-continue-watching
-                    ? @tr("BOARD_CONTINUE_WATCHING" => "Continue watching")
-                    : section.title;
+                title: section.title;
                 loading: section.loading;
                 message: section.error-message;
                 show-see-all: true;
-                card-width: root.card-width;
+                card-width: section-card-width;
                 card-height: section-card-height;
                 items: section.items;
                 show-close-button: section.is-continue-watching;
+                show-menu-button: section.is-continue-watching;
                 show-play-button: section.is-continue-watching;
                 library-context-menu: section.is-continue-watching;
                 continue-watching-context-menu: section.is-continue-watching;
                 show-watched-context-action: false;
-                enable-hover-preview: root.enable-hover-preview;
+                // The preview would open over the buttons of the card.
+                enable-hover-preview: root.enable-hover-preview && !section.is-continue-watching;
                 hover-preview-delay: root.hover-preview-delay;
                 hover-preview-requested(id, media-type, x, y, width, height) => {
                     root.hover-preview-requested(id, media-type, x, y, width, height);

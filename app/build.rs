@@ -179,7 +179,7 @@ fn generate_po_files(translations_src_dir: &Path, output_dir: &Path) -> std::io:
             );
             match context {
                 Some(context) => {
-                    own_contexts.insert(context.to_owned());
+                    own_contexts.insert((context.to_owned(), english.clone()));
                     po_content.push_str(&format!("msgctxt \"{}\"\n{entry}", escape_po_string(context)));
                 }
                 None if written_plain_msgids.insert(english) => po_content.push_str(&entry),
@@ -202,7 +202,7 @@ fn generate_po_files(translations_src_dir: &Path, output_dir: &Path) -> std::io:
             let escaped_key = escape_po_string(key);
             let escaped_english = escape_po_string(&english);
             let escaped_translation = escape_po_string(&translation);
-            if !own_contexts.contains(key.as_str()) {
+            if !own_contexts.contains(&(key.clone(), english.clone())) {
                 po_content.push_str(&format!(
                     "msgctxt \"{escaped_key}\"\nmsgid \"{escaped_english}\"\nmsgstr \"{escaped_translation}\"\n\n"
                 ));

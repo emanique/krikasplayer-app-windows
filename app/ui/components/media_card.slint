@@ -42,7 +42,6 @@ export component MediaCard inherits Rectangle {
     callback double-clicked;
     callback remove-clicked;
     callback play-clicked;
-    callback menu-clicked;
     callback context-requested(length, length);
     callback watched-change-requested(bool);
     callback library-remove-requested;
@@ -82,6 +81,10 @@ export component MediaCard inherits Rectangle {
             : root.poster-width * Theme.poster-shape-ratio);
     // Channels bring a logo of any shape, or none: never cut, and never on a dark card.
     property <bool> is-channel: root.item.media-type == "tv" || root.item.media-type == "channel";
+    // What is on now: the title is the one of the programme, and the description the channel.
+    property <bool> has-programme: root.continue-watching-context-menu && root.is-channel
+        && root.item.description != "";
+    property <bool> wide-channel: root.is-channel && root.poster-shape == "landscape";
     property <bool> has-poster: root.item.poster.width > 0 && (!root.enable-lazy-loading || root.is-visible);
     property <bool> highlighted: card-button.has-hover || card-button.has-focus
         || root.selected || root.menu-open;
@@ -142,7 +145,7 @@ export component MediaCard inherits Rectangle {
         context-requested(x, y) => { root.context-requested(x, y); }
     }
 
-    if (root.library-context-menu) : ContextMenuArea {
+    if (root.library-context-menu) : context-menu := ContextMenuArea {
         width: parent.width;
         height: parent.height;
         Menu {
@@ -154,8 +157,8 @@ export component MediaCard inherits Rectangle {
                 title: @tr("LIBRARY_DETAILS" => "Details");
                 activated => { root.clicked(); }
             }
-            if (root.continue-watching-context-menu && root.item.show-progress) : MenuItem {
-                title: @tr("LIBRARY_RESUME_DISMISS" => "Dismiss");
+            if (root.continue-watching-context-menu) : MenuItem {
+                title: @tr("Remove from Continue watching");
                 activated => { root.dismiss-requested(); }
             }
             if (root.show-watched-context-action) : MenuItem {
@@ -165,6 +168,27 @@ export component MediaCard inherits Rectangle {
             if (!root.continue-watching-context-menu) : MenuItem {
                 title: @tr("Remove from Library");
                 activated => { root.library-remove-requested(); }
+            }
+        }
+
+        // Beside the title, for who does not think of the right button of the mouse.
+        if (root.show-menu-button) : ButtonSurface {
+            x: root.unit + root.poster-width - self.width;
+            y: root.poster-height + 2 * root.unit;
+            width: 1.5 * root.unit;
+            height: 2 * root.unit;
+            border-radius: Theme.compact-radius;
+            background: self.has-hover ? Theme.overlay-hover : transparent;
+            accessible-name: @tr("More options");
+            clicked => { context-menu.show({ x: self.x, y: self.y + self.height }); }
+
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: @image-url("../assets/images/icons/more-vertical.svg");
+                colorize: Theme.primary-foreground;
+                opacity: parent.has-hover ? 1 : 0.6;
+                image-fit: contain;
             }
         }
     }
@@ -206,8 +230,8 @@ export component MediaCard inherits Rectangle {
         if (root.is-channel && !root.has-poster) : Image {
             property <length> side: 0.5 * min(parent.width, parent.height);
             x: (parent.width - self.width) / 2;
-            y: root.show-play-button ? 0.06 * parent.height : (parent.height - self.height) / 2;
-            width: root.show-play-button ? 0.7 * self.side : self.side;
+            y: root.show-play-button && !root.wide-channel ? 0.06 * parent.height : (parent.height - self.height) / 2;
+            width: root.show-play-button && !root.wide-channel ? 0.7 * self.side : self.side;
             height: self.width;
             source: @image-url("../assets/images/icons/tv.svg");
             colorize: white;
@@ -276,12 +300,8 @@ export component MediaCard inherits Rectangle {
             height: 1.5 * root.unit;
             border-radius: self.width / 2;
             background: Theme.background.with-alpha(0.6);
-            opacity: root.highlighted ? 1 : 0;
-            interaction-enabled: root.highlighted;
-            accessible-name: @tr("WARNING_STREAMING_SERVER_DISMISS" => "Dismiss");
+            accessible-name: @tr("Remove from Continue watching");
             clicked => { root.remove-clicked(); }
-
-            animate opacity { duration: Theme.motion-fast; easing: ease-in; }
 
             Image {
                 x: (parent.width - self.width) / 2;
@@ -290,16 +310,16 @@ export component MediaCard inherits Rectangle {
                 height: 1.25 * root.unit;
                 source: @image-url("../assets/images/icons/close.svg");
                 colorize: Theme.primary-foreground;
-                opacity: 0.8;
+                opacity: close-button.has-hover ? 1 : 0.8;
                 image-fit: contain;
             }
         }
 
         if (root.show-play-button) : play-button := ButtonSurface {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            width: 3.2 * root.unit;
-            height: 3.2 * root.unit;
+            x: root.wide-channel ? parent.width - self.width - 0.6 * root.unit : (parent.width - self.width) / 2;
+            y: root.wide-channel ? parent.height - self.height - 1.5 * root.unit : (parent.height - self.height) / 2;
+            width: root.wide-channel ? 2.6 * root.unit : 3.2 * root.unit;
+            height: self.width;
             border-radius: self.width / 2;
             border-width: root.highlighted ? 0px : 0.15 * root.unit;
             border-color: Theme.primary-foreground;
@@ -312,18 +332,40 @@ export component MediaCard inherits Rectangle {
             Image {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                width: 1.8 * root.unit;
-                height: 1.8 * root.unit;
+                width: 0.56 * parent.width;
+                height: self.width;
                 source: @image-url("../assets/images/icons/play.svg");
                 colorize: root.highlighted ? Theme.on-accent : Theme.primary-foreground;
                 image-fit: contain;
             }
         }
 
-        // What is live has no point where the person stopped.
-        if (root.item.show-progress && !root.is-channel) : Rectangle {
+        if (root.has-programme) : Rectangle {
+            property <length> room: parent.width - 2.9 * root.unit;
+            x: parent.width - self.width - 0.5 * root.unit;
+            y: 0.5 * root.unit;
+            width: min(self.room, channel-name.preferred-width + root.unit);
+            height: 1.5 * root.unit;
+            border-radius: 0.5 * root.unit;
+            background: Theme.background.with-alpha(0.75);
+
+            channel-name := Text {
+                x: 0.5 * root.unit;
+                width: parent.width - root.unit;
+                height: parent.height;
+                text: root.item.description;
+                color: Theme.primary-foreground;
+                font-size: 0.8 * root.unit;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        // What is live has no point where the person stopped: there it is how far the programme is.
+        if (root.item.show-progress && (!root.is-channel || root.has-programme)) : Rectangle {
             x: root.unit;
-            y: parent.height - 1.45 * root.unit;
+            y: parent.height - (root.wide-channel ? 0.95 : 1.45) * root.unit;
             width: parent.width - 2 * root.unit;
             height: 0.45 * root.unit;
             border-radius: self.height / 2;
@@ -407,26 +449,6 @@ export component MediaCard inherits Rectangle {
             vertical-alignment: center;
             wrap: word-wrap;
             overflow: elide;
-        }
-
-        if (root.show-menu-button) : menu-button := ButtonSurface {
-            x: parent.width - 1.5 * root.unit;
-            width: 1.5 * root.unit;
-            height: parent.height;
-            accessible-name: @tr("More options");
-            interaction-enabled: root.highlighted;
-            opacity: root.highlighted ? 1 : 0;
-            clicked => { root.menu-clicked(); }
-
-            Image {
-                y: root.unit;
-                width: parent.width;
-                height: 2 * root.unit;
-                source: @image-url("../assets/images/icons/more-vertical.svg");
-                colorize: Theme.primary-foreground;
-                opacity: 0.6;
-                image-fit: contain;
-            }
         }
     }
 }

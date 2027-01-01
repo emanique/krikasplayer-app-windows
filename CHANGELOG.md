@@ -2,10 +2,13 @@
 
 This file records notable changes to KriKas Player relative to the initial source snapshot.
 
-## 1.3.1 - 2026-12-29
+## 1.3.2 - 2027-01-01
 
 - Discover: the filters of a catalog show their names again, each one with a list of its values, as in the web player.
+- Home: the television channels have a row of their own, with the programme that is on now.
+- Continue watching: every title has a button to remove it, always in sight, and another one with the menu that only opened with the right button of the mouse.
 - The program file is now `KriKasPlayer.exe`. The installer takes the old one out and changes the shortcuts, also the one pinned to the taskbar.
+- Settings: the texts of the shortcuts are in the chosen language.
 - Discover: with the filters button, the panel with the details of a title is no longer cut in a small window.
 
 ## 1.3.0 - 2026-12-28

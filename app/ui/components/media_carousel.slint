@@ -28,7 +28,6 @@ export component MediaCatalogRow inherits MetaRow {
     callback item-selected(string, string, string);
     callback remove-clicked(string);
     callback play-clicked(string);
-    callback menu-clicked(string);
     callback context-requested(string, length, length);
     callback dismiss-clicked(string);
     callback poster-requested(string);
@@ -96,7 +95,6 @@ export component MediaCatalogRow inherits MetaRow {
         }
         remove-clicked => { root.remove-clicked(card-item.id); }
         play-clicked => { root.play-clicked(card-item.id); }
-        menu-clicked => { root.menu-clicked(card-item.id); }
         context-requested(x, y) => { root.context-requested(card-item.id, x, y); }
         dismiss-requested => { root.dismiss-clicked(card-item.id); }
         poster-requested(url) => { root.poster-requested(url); }

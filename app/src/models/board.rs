@@ -4,6 +4,7 @@ use crate::models::{
     library_details_video_id, project_catalog_section, queue_visible_catalog,
     spawn_catalog_visibility_loader, sync_fingerprint_changed,
 };
+use crate::channel_guide::OnNow;
 use crate::{AppModel, MainWindow, NavigationController};
 use crate::{BoardSection, MediaCardItem};
 use core_env::DesktopEnv;
@@ -17,7 +18,7 @@ static SECTION_FINGERPRINTS: OnceLock<Mutex<Vec<SyncFingerprint>>> = OnceLock::n
 use stremio_core::{
     models::{
         catalogs_with_extra::CatalogsWithExtra, common::Loadable,
-        continue_watching_preview::ContinueWatchingPreview,
+        continue_watching_preview::{ContinueWatchingPreview, Item},
     },
     runtime::{
         Runtime, RuntimeAction,
@@ -37,6 +38,13 @@ pub fn setup(
     navigation: &NavigationController,
 ) {
     let ui_weak = ui.as_weak();
+    crate::channel_guide::follow_started_channels({
+        let (ui, runtime) = (ui.as_weak(), runtime.clone());
+        move || {
+            let runtime = runtime.clone();
+            let _ = ui.upgrade_in_event_loop(move |ui| sync_from_model(&ui, &runtime));
+        }
+    });
     let catalog_loader = spawn_catalog_visibility_loader(runtime, CatalogScope::Board);
 
     ui.on_board_catalog_visible(move |index| {
@@ -229,6 +237,37 @@ pub fn setup(
     });
 }
 
+/// The programmes of the channels go on without any change in the model.
+fn sync_from_model(ui: &MainWindow, runtime: &Arc<Runtime<DesktopEnv, AppModel>>) {
+    if ui.get_active_tab() != 0 {
+        return;
+    }
+    let snapshot = runtime.model().ok().map(|model| {
+        (model.continue_watching_preview.clone(), model.board.clone(), model.ctx.profile.addons.clone())
+    });
+    if let Some((continue_watching, board, addons)) = snapshot {
+        sync(ui, &continue_watching, &board, &addons, &ui.as_weak(), runtime);
+    }
+}
+
+fn is_live(item: &Item) -> bool {
+    item.library_item.r#type == "tv"
+}
+
+/// The card of a channel says what is on now, when its add-on has a schedule.
+fn live_card(card: MediaCardItem, on_now: Option<OnNow>) -> MediaCardItem {
+    let Some(on_now) = on_now else {
+        return MediaCardItem { description: "".into(), show_progress: false, ..card };
+    };
+    MediaCardItem {
+        description: card.title,
+        title: on_now.title.into(),
+        show_progress: true,
+        progress_value: on_now.progress,
+        ..card
+    }
+}
+
 #[tracing::instrument(skip_all)]
 #[cfg_attr(feature = "profiling", hotpath::measure)]
 pub fn sync(
@@ -253,8 +292,17 @@ pub fn sync(
         ui.set_board_show_server_warning(show_warning);
     }
 
+    let on_now = crate::channel_guide::on_now(
+        continue_watching.items.iter().filter(|item| is_live(item)).map(|item| item.library_item.id.as_str()),
+        addons,
+    );
+
     let mut fingerprint = Fingerprint::new();
     for item in &continue_watching.items {
+        if let Some(on_now) = on_now.get(&item.library_item.id) {
+            fingerprint.str(&on_now.title);
+            fingerprint.u64(u64::from(on_now.progress.to_bits()));
+        }
         let library_item = &item.library_item;
         fingerprint.str(&library_item.id);
         fingerprint.str(&library_item.r#type);
@@ -279,13 +327,14 @@ pub fn sync(
     }
 
     // 1. Sync Continue Watching
-    let continue_watching_items: Vec<MediaCardItem> = {
+    let (started_channels, continue_watching_items): (Vec<MediaCardItem>, Vec<MediaCardItem>) = {
         let _span = tracing::info_span!("sync_continue_watching").entered();
         let mut items = Vec::with_capacity(continue_watching.items.len());
+        let mut channels = Vec::new();
         for item in &continue_watching.items {
             let library_item = &item.library_item;
             let prog = library_item.progress();
-            items.push(MediaCardItem {
+            let card = MediaCardItem {
                 id: library_item.id.as_str().into(),
                 media_type: library_item.r#type.as_str().into(),
                 video_id: library_details_video_id(
@@ -311,36 +360,46 @@ pub fn sync(
                 new_videos: i32::try_from(item.notifications.min(99)).unwrap_or(99),
                 // What was started on another device opens too: the account knows its source.
                 can_play: library_item.state.video_id.is_some(),
-            });
+            };
+            if is_live(item) {
+                channels.push(live_card(card, on_now.get(&library_item.id).cloned()));
+            } else {
+                items.push(card);
+            }
         }
-        items
+        (channels, items)
     };
     let has_continue_watching = !continue_watching_items.is_empty();
     let continue_watching_model =
         slint::ModelRc::new(slint::VecModel::from(continue_watching_items));
     ui.set_board_continue_watching(continue_watching_model.clone());
+    let started_section = |title: &str, items, poster_shape: &str| BoardSection {
+        title: crate::i18n::tr(title).into(),
+        r_type: "".into(),
+        catalog_id: "".into(),
+        addon_base: "".into(),
+        catalog_index: -1,
+        loading: false,
+        error_message: "".into(),
+        items,
+        is_continue_watching: true,
+        is_featured: false,
+        poster_shape: poster_shape.into(),
+    };
 
     // 2. Sync Board Sections
     let board_sections = {
         let _span = tracing::info_span!("sync_board_sections").entered();
         let catalog_names = catalog_name_index(addons);
         let mut board_sections =
-            Vec::with_capacity(board.catalogs.len() + 1 + usize::from(has_continue_watching));
+            Vec::with_capacity(board.catalogs.len() + 3);
         board_sections.extend(featured_section(board));
         if has_continue_watching {
-            board_sections.push(BoardSection {
-                title: crate::i18n::tr("Continue watching").into(),
-                r_type: "".into(),
-                catalog_id: "".into(),
-                addon_base: "".into(),
-                catalog_index: -1,
-                loading: false,
-                error_message: "".into(),
-                items: continue_watching_model,
-                is_continue_watching: true,
-                is_featured: false,
-                poster_shape: "poster".into(),
-            });
+            board_sections.push(started_section("Continue watching", continue_watching_model, "poster"));
+        }
+        if !started_channels.is_empty() {
+            let items = slint::ModelRc::new(slint::VecModel::from(started_channels));
+            board_sections.push(started_section("Continue watching live TV", items, "landscape"));
         }
         for (catalog_index, catalog) in board.catalogs.iter().enumerate() {
             let Some(page) = catalog.first() else {
@@ -467,4 +526,18 @@ fn section_data_fingerprint(section: &BoardSection) -> SyncFingerprint {
         }
     }
     fp.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_card_of_a_channel_says_what_is_on_now() {
+        let card = MediaCardItem { title: "Channel".into(), description: "tv".into(), ..Default::default() };
+        let quiet = live_card(card.clone(), None);
+        assert_eq!((quiet.title.as_str(), quiet.description.as_str(), quiet.show_progress), ("Channel", "", false));
+        let live = live_card(card, Some(OnNow { title: "News".to_owned(), progress: 0.5 }));
+        assert_eq!((live.title.as_str(), live.description.as_str(), live.show_progress), ("News", "Channel", true));
+    }
 }
