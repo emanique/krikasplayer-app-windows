@@ -30,6 +30,7 @@
 | ⏭️ **Skip segments** | Intros, recaps and credits, with TheIntroDB |
 | 🎞️ **MyPlaylist** | The films kept by the chosen server, as a catalogue in every account and profile |
 | ▶️ **Continue Watching** | Goes on where you stopped, with the same source, also when you started on the phone, on the TV or in the web player |
+| 🧹 **Tidy rows** | Remove a title from Continue Watching with the three dots of the card; live channels have a row of their own |
 | 📡 **Live TV** | The IPTV channels of the central server, with their guide in the player; go back in the broadcast and return to live |
 | 👤 **Accounts** | Kept by your own server: there is no outside service. Several main accounts, each with its profiles |
 | 👥 **Profiles** | Those of the account; sub-profiles get the add-ons of the main one and keep their own |
@@ -108,6 +109,7 @@ Solid lines are used while you watch; dotted lines are code shared when each pro
 | Finds the central server on the network | ✅ | ✅ | ✅ | comes from it |
 | MyPlaylist: the films the server keeps, in every account | ✅ | ✅ | ✅ | ✅ |
 | Continue Watching: same source and same minute on any screen of the account | ✅ | ✅ | ✅ | ✅ |
+| Continue Watching: remove a title, and a row of its own for live TV | ✅ | ✅ | ✅ | ✅ |
 | Accounts and profiles kept by your own server | ✅ | ✅ | ✅ | ✅ |
 | Live TV with programme guide (IPTV) | ✅ | ✅ | ✅ | ✅ |
 | Installs the add-ons of the server by itself | ✅ | ✅ | ✅ | ✅ |
@@ -116,6 +118,11 @@ Solid lines are used while you watch; dotted lines are code shared when each pro
 | Live Portuguese subtitles, made by the central server | ✅ | ✅ | ✅ | ✅ |
 | Video converted by the central server when needed | ✅ | ✅ | ✅ | ✅ |
 | Updates | by itself | by itself | by itself | with the server |
+
+> [!IMPORTANT]
+> **Phone and TV apps, version 1.5.1 or older:** version 1.5.2 installs beside the old app instead of replacing it, only this once. Before you uninstall the old one, follow the steps for the [Android App](https://github.com/emanique/krikasplayer-app-android#-coming-from-an-older-version) or the [Android TV App](https://github.com/emanique/krikasplayer-app-androidtv#-coming-from-an-older-version).
+>
+> **🇵🇹 Apps de telemóvel e TV, 1.5.1 ou anterior:** a 1.5.2 instala-se ao lado da antiga, só desta vez. Antes de desinstalar a antiga, siga os passos do [telemóvel](https://github.com/emanique/krikasplayer-app-android#-vir-da-151-ou-anterior) ou da [TV](https://github.com/emanique/krikasplayer-app-androidtv#-vir-da-151-ou-anterior).
 
 ## 🚀 Install
 
@@ -132,7 +139,7 @@ The app finds new versions by itself. You can also run the new installer over th
 
 ## 🔁 Coming from an older version
 
-The installed app updates itself and keeps the settings, the local profiles and the downloads. Accounts are now kept by your own server, so the first time you create one, or log in with the one you already have there.
+The installed app updates itself and keeps the settings, the local profiles and the downloads. From 1.3.2 or older, the folders of the app also take the name KriKas Player, by themselves: there is nothing to do and nothing to uninstall. Accounts are now kept by your own server, so the first time you create one, or log in with the one you already have there.
 
 ## 🔗 Use it with the central server
 
@@ -160,7 +167,7 @@ When you change to another server, the app asks if you want to bring the library
 
 **Instalar:** descarregue `KriKasPlayerSetup-v…-x64.exe` em [Releases](https://github.com/emanique/krikasplayer-app-windows/releases/latest) e abra-o. Se o SmartScreen avisar, escolha **Mais informações → Executar mesmo assim**. Não precisa de ser administrador.
 
-**Actualizar:** a app encontra as versões novas sozinha. Não é preciso desinstalar a antiga.
+**Actualizar:** a app encontra as versões novas sozinha. Não é preciso desinstalar a antiga. Ao vir da 1.3.2 ou anterior, as pastas da app passam sozinhas a ter o nome KriKas Player.
 
 **Desinstalar:** feche a app e vá a **Definições → Aplicações**, **KriKas Player**, **Desinstalar**.
 
